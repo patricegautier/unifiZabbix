@@ -184,6 +184,7 @@ match($0, "^interface [A-Za-z0-9]+$") && tolower($2) !~ /^(vlan|lag)/ {
 		desc=$0
 		sub(/^[ \t]*description +/, "", desc)
 		sub(/[ \t]+$/, "", desc)
+		gsub(/[ \t]+/, " ", desc)
 		if (desc ~ /^\047.*\047$/ || desc ~ /^".*"$/) desc=substr(desc, 2, length(desc)-2)
 		defaultDesc="Port " portId
 		if (first != 1) printf "| "
@@ -248,6 +249,27 @@ function retrievePortNamesInto() {
 	#shellcheck disable=SC2086
 	/usr/bin/expect ${options} > "${outStream}" <<EOD
       set timeout 15
+      # wide enough that the commands we send are not wrapped when echoed, or we would not recognize them
+      set stty_init "columns 500"
+
+      # From a <switchName># CLI prompt: save the configuration and log out
+      proc saveConfiguration { prompt noPagingCommand } {
+          global spawn_id
+          send -- "\$noPagingCommand\r"
+          expect -re "\$noPagingCommand\[\r\n]+"
+          expect -- "\$prompt"
+
+          send -- "show run\r"
+          expect -re "show run\[\r\n]+"
+          log_file -noappend ${logFile};
+          expect "interface "
+          expect -- "\$prompt"
+          log_file;
+
+          send -- "exit\rexit\rexit\r"
+          expect -timeout 3 eof
+      }
+
       spawn ${SSHPASS_OPTIONS} ssh  ${SSH_PORT} ${HE_RSA_SSH_KEY_OPTIONS}  -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o LogLevel=Error -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} ${USER}@${TARGET_DEVICE}
       expect -re ".*\r\n.*# $"
 	  send -- "cat /etc/board.info | grep board.name | cut -d'=' -f2\r\n"
@@ -287,7 +309,8 @@ function retrievePortNamesInto() {
 		# less chance of sth going wrong
           set port 2222 
 
-	      expect -re "# $"
+	      set shellPrompt ""
+	      expect -re "(\[^\r\n]*# )$" { set shellPrompt \$expect_out(1,string) }
 			send -- "telnet 127.0.0.1:\$port\r\n"
 			expect -- "telnet 127.0.0.1:\$port\r\n"
 			send -- "\r\n"
@@ -318,20 +341,16 @@ function retrievePortNamesInto() {
 					send -- "\r"
 					# the prompt may be preceded by an 'erase line' escape sequence
 					expect -re "(?:\x1b\\\\\[K)?(\[A-Za-z0-9_.-]+#)$"
-					set prompt \$expect_out(1,string)
-
-					# no paging
-					send -- "terminal datadump\r"
-					expect -re "datadump\[\r\n]+"
-					expect -- "\$prompt"
-
-					send -- "show run\r"
-					expect -re "show run\[\r\n]+"
-					log_file -noappend ${logFile};
-					expect "interface "
-					expect -- "\$prompt"
-					log_file;
-					send -- "exit\r"
+					saveConfiguration \$expect_out(1,string) "terminal datadump"
+				}
+				# USW-Aggregation: there is no telnet but a cli command, and its prompt is <switchName># 
+				"not found" {
+					send -- "cli\r"
+					expect -re "\[\r\n](\[A-Za-z0-9_.-]+# )$" {
+						# not in the CLI yet
+						if { \$expect_out(1,string) eq \$shellPrompt } exp_continue
+						saveConfiguration \$expect_out(1,string) "terminal length 0"
+					}
 				}
 			}
 		}
