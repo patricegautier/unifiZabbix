@@ -167,26 +167,25 @@ function fanDiscovery() {
 # thanks @zpolisensky for this contribution
 #shellcheck disable=SC2016
 PORT_NAMES_AWK='
-BEGIN { IFS=" \n"; first=1; countedPortId=0 }
-match($0, "^interface 0/[0-9]+$") { 
+BEGIN { first=1; countedPortId=0; portId="" }
+# not a port unless one of the next 2 rules matches: ignore the descriptions of vlans, lags..
+/^interface / { portId="" }
+# (UBNT) dialect: interface 0/1
+match($0, "^interface 0/[0-9]+$") {
 	portId=substr($2,3)
 }
-match($0, "^interface [A-z0-9]+$") { 
+# USW-Flex-XG dialect: interface GigabitEthernet1, interface TenGigabitEthernet1.. numbered in order of appearance
+match($0, "^interface [A-Za-z0-9]+$") && tolower($2) !~ /^(vlan|lag)/ {
 	countedPortId=countedPortId+1
 	portId=countedPortId
 }
-/^description / {
-		desc=""
+# may be indented, and in single quotes (\047), double quotes or no quotes
+/^[ \t]*description / && portId != "" {
+		desc=$0
+		sub(/^[ \t]*description +/, "", desc)
+		sub(/[ \t]+$/, "", desc)
+		if (desc ~ /^\047.*\047$/ || desc ~ /^".*"$/) desc=substr(desc, 2, length(desc)-2)
 		defaultDesc="Port " portId
-		for (i=2; i<=NF; i++) {
-			f=$i
-			if (i==2) f=substr(f,2)
-			if (i==NF) 
-				f=substr(f,1,length(f)-1)
-			else
-				f=f " "
-			desc=desc f
-		}
 		if (first != 1) printf "| "
 		first=0
 		if ( desc == defaultDesc) 
@@ -252,30 +251,11 @@ function retrievePortNamesInto() {
       spawn ${SSHPASS_OPTIONS} ssh  ${SSH_PORT} ${HE_RSA_SSH_KEY_OPTIONS}  -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o LogLevel=Error -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} ${USER}@${TARGET_DEVICE}
       expect -re ".*\r\n.*# $"
 	  send -- "cat /etc/board.info | grep board.name | cut -d'=' -f2\r\n"
-	  expect "cat /etc/board.info | grep board.name | cut -d'=' -f2\r\n"
+	  # some switches echo \r\r\n
+	  expect -re "cut -d'=' -f2\[\r]*\n"
 
 	  expect {
 
-	  	# -re "(USW-Aggregation|USW-Flex-XG|USW-Enterprise-8-PoE)\r\n" {
-		#   expect -re ".*#"
-
-		#   send -- "cli \$port\r"
-		#   expect -re ".*#"
-		  
-		#   send -- "terminal length 0\r"
-		#   expect -re ".*#"
-
-		#   send -- "terminal datadump\r"
- 		#   expect -re ".*#"
-		  
-		#   send -- "show run\r"
-		#   log_file -noappend ${logFile};
-		#   expect -re ".*#"
-		  
-		#   send -- "exit\r"
-
-	  	# }	  	
-	  	
 	  	"USW-Flex\r\n" {
 		  log_file -noappend ${logFile};
 		  send_log "interface 0/1\r\n"
@@ -289,7 +269,8 @@ function retrievePortNamesInto() {
 		  log_file;
 	  	 }
 
-		-re ".*\r\n" { 
+		# any other model name
+		-re "\[^\r\n]+\r\n" { 
 
 			#send -- "stty -echo\r\n"
 			#expect -re "stty -echo\r\n.*# $"
@@ -306,7 +287,7 @@ function retrievePortNamesInto() {
 		# less chance of sth going wrong
           set port 2222 
 
-	      expect -re ".*\r\n.*# $"
+	      expect -re "# $"
 			send -- "telnet 127.0.0.1:\$port\r\n"
 			expect -- "telnet 127.0.0.1:\$port\r\n"
 			send -- "\r\n"
@@ -329,7 +310,29 @@ function retrievePortNamesInto() {
 				    expect -re ".*# $"
 					send -- "exit\r\n"
 
-				} 
+				}
+				# USW-Flex-XG: the CLI is on port 23, and its prompt is <switchName>#
+				"onnection refused" {
+					send -- "telnet 127.0.0.1 23\r"
+					expect "Entering character mode"
+					send -- "\r"
+					# the prompt may be preceded by an 'erase line' escape sequence
+					expect -re "(?:\x1b\\\\\[K)?(\[A-Za-z0-9_.-]+#)$"
+					set prompt \$expect_out(1,string)
+
+					# no paging
+					send -- "terminal datadump\r"
+					expect -re "datadump\[\r\n]+"
+					expect -- "\$prompt"
+
+					send -- "show run\r"
+					expect -re "show run\[\r\n]+"
+					log_file -noappend ${logFile};
+					expect "interface "
+					expect -- "\$prompt"
+					log_file;
+					send -- "exit\r"
+				}
 			}
 		}
 EOD
