@@ -76,8 +76,12 @@ function insertWarningIntoJsonOutput() {
 	echoErr "warning: $warning"
 }
 
+declare MAX_LOGGED_ERROR=2000 # characters. Errors may include the full mca-dump output
 function echoErr() {
 	local error=$1
+	if [[ -z "${VERBOSE:-}" ]] && (( ${#error} > MAX_LOGGED_ERROR )); then
+		error="${error:0:MAX_LOGGED_ERROR}... ($(( ${#error} - MAX_LOGGED_ERROR )) more characters, use -v to log them all)"
+	fi
 	{
 		echo "----------------------------------"
 		echo "$(date) $TARGET_DEVICE"
@@ -102,32 +106,43 @@ function issueSSHCommand() {
 	timeout --signal=HUP --kill-after=5 "$(remainingTime)" ${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}" "$command"
 }
 
-declare TRUNCATE_SIZE=1000000 # 1M
-declare TRUNCATE_FREQUENCY=86400 #1D
-function truncateFileOnceADay() {
+declare TRUNCATE_ABOVE=1000000 # 1M
+declare TRUNCATE_TO=500000 # well below TRUNCATE_ABOVE, so that we don't truncate at each invocation
+# Never writes to stderr, see echoErr
+function truncateFile() {
 	local file=$1
-	if [[ -f "$file" ]]; then
-		local size
-		if ! size=$(wc -c < "$file"); then return; fi
-		if (( size > TRUNCATE_SIZE )); then
-			local haveToTrunc=1
-			local truncMarker="$file.truncMarker"
-			if [[ -f "$truncMarker" ]]; then
-				local trunkMarkerDate; 
-				if ! trunkMarkerDate=$(date -r "$truncMarker" +%s); then return; fi	
-				local now; now=$(date +%s)
-				if (( now - trunkMarkerDate < TRUNCATE_FREQUENCY )); then  
-					haveToTrunc=0
-				fi
-			fi
-			if (( haveToTrunc )); then
-				local tmpFile="$file.tmpTrunc"
-				tail -c "$TRUNCATE_SIZE" "$file" > "$tmpFile"
-				mv "$tmpFile" "$file"
-				touch "$truncMarker"
-			fi
-		fi 
+	if ! [[ -f "$file" ]]; then return; fi
+	local size
+	if ! size=$(wc -c 2>/dev/null < "$file"); then return; fi
+	if (( size > TRUNCATE_ABOVE )); then
+		# TMP_DIR is specific to this process: several instances may be truncating at the same time
+		local tmpFile="${TMP_DIR}/truncated"
+		if tail -c "$TRUNCATE_TO" "$file" > "$tmpFile" 2>/dev/null; then
+			chmod 600 "$tmpFile" 2>/dev/null
+			mv -f "$tmpFile" "$file" 2>/dev/null
+		fi
 	fi
+}
+
+function truncateLogs() {
+	truncateFile "$errFile"
+	truncateFile "$logFile"
+}
+
+# Only their owner may read the logs
+function makeLogsPrivate() {
+	if ! [[ -e "$errFile" ]]; then ( umask 077; : >> "$errFile" ) 2>/dev/null; fi
+	if [[ -n "${ECHO_OUTPUT:-}" && ! -e "$logFile" ]]; then ( umask 077; : >> "$logFile" ) 2>/dev/null; fi
+	local file
+	for file in "$errFile" "$logFile"; do
+		if [[ -f "$file" && -O "$file" ]]; then chmod 600 "$file" 2>/dev/null; fi
+	done
+}
+
+# Also runs when we are killed by a SIGTERM, for example when Zabbix times out
+function cleanup() {
+	truncateLogs
+	rm -rf "${TMP_DIR}"
 }
 
 #---------------------------------------------------------------------------------------
@@ -136,7 +151,7 @@ function truncateFileOnceADay() {
 function fanDiscovery() {
 	local -n exitCode=$1; exitCode=0
 	local -n output=$2; output=
-	local errorFile; errorFile=$(mktemp /tmp/mca-dump-short-XXXXXX)
+	local errorFile; errorFile=$(mktemp "${TMP_DIR}/ssh-XXXXXX")
 	local sensors; sensors=$(issueSSHCommand sensors 2> "${errorFile}")
 	exitCode=$?
 	local sshErrors; sshErrors=$(cat "${errorFile}")
@@ -204,6 +219,8 @@ match($0, "^interface [A-Za-z0-9]+$") && tolower($2) !~ /^(vlan|lag)/ {
 
 
 declare SWITCH_DISCOVERY_DIR="/tmp/unifiSwitchDiscovery"
+declare SWITCH_DISCOVERY_TIMEOUT=60
+declare EXPECT_TIMEOUT=$(( SWITCH_DISCOVERY_TIMEOUT - 5 )) # expect must stop first, or it could recreate its log after we remove it
 function startSwitchDiscovery() {
 	local err=0
 	local jqProgram=$1
@@ -214,6 +231,8 @@ function startSwitchDiscovery() {
 		return 1
 	else
 		mkdir -p "${SWITCH_DISCOVERY_DIR}"
+		# leftovers of -w, or of instances that could not clean up
+		find "${SWITCH_DISCOVERY_DIR}" -type f -name 'switchPorts-*.jq-*' -mmin +1440 -delete 2>/dev/null
 		#shellcheck disable=SC2034 
 		# o=$(runWithTimeout 60 retrievePortNamesInto "${jqProgram}") &
 		#	nohup needs a cmd-line utility
@@ -221,20 +240,31 @@ function startSwitchDiscovery() {
 		#(set -m; runWithTimeout 60 retrievePortNamesInto "${jqProgram}" &) &
 		#runWithTimeout 60 retrievePortNamesInto "${jqProgram}" &
 		if [[ -n "${VERBOSE_PORT_DISCOVERY:-}" ]]; then
-			runWithTimeout 60 retrievePortNamesInto "${jqProgram}" || err=$?
+			runWithTimeout "${SWITCH_DISCOVERY_TIMEOUT}" retrievePortNamesInto "${jqProgram}" || err=$?
 		else
 			# stderr must be redirected as well, otherwise Zabbix waits for this background job to complete
-			runWithTimeout 60 retrievePortNamesInto "${jqProgram}" > /dev/null 2>&1 < /dev/null & disown
+			runWithTimeout "${SWITCH_DISCOVERY_TIMEOUT}" retrievePortNamesInto "${jqProgram}" > /dev/null 2>&1 < /dev/null & disown
 		fi
 	fi
 	return $err
 }
 
+# Must run in its own subshell, see the EXIT trap
 #shellcheck disable=SC2329
 function retrievePortNamesInto() {
 	local err=0
 	local jqFile=$1
 	local logFile="$1-$RANDOM.log"
+	local tmpFile="$1-$RANDOM.tmp"
+	# logFile contains the switch configuration: only its owner may read it, and we only keep it when debugging port discovery with -w
+	( umask 077; : > "$logFile" )
+	if [[ -n "${VERBOSE_PORT_DISCOVERY:-}" ]]; then
+		#shellcheck disable=SC2064
+		trap "rm -f '$tmpFile'" EXIT
+	else
+		#shellcheck disable=SC2064
+		trap "rm -f '$tmpFile' '$logFile'" EXIT
+	fi
 	local outStream="/dev/null"
 	local options=
 	#sleep $(( TIMEOUT + 1 )) # This ensures we leave the switch alone while mca-dump proper is processed;  the next invocation will find the result
@@ -247,7 +277,7 @@ function retrievePortNamesInto() {
  		outStream="/dev/stdout"
  	fi
 	#shellcheck disable=SC2086
-	/usr/bin/expect ${options} > "${outStream}" <<EOD
+	timeout --foreground --kill-after=2 "${EXPECT_TIMEOUT}" /usr/bin/expect ${options} > "${outStream}" <<EOD
       set timeout 15
       # wide enough that the commands we send are not wrapped when echoed, or we would not recognize them
       set stty_init "columns 500"
@@ -360,29 +390,22 @@ EOD
 		{ 	echo "$(date) $TARGET_DEVICE"; 
 			echo "  retrievePortNamesInto failed with code $exitCode";
 			echo "Full command was $FULL_ARGS" 
-			if [[ -f "$logFile" ]]; then 
-				cat "$logFile"
-			fi
+			echo "Use -w to debug port discovery" 
 		} >> "${errFile}"
-		rm -f "$logFile"
 		exit "${exitCode}"
 	fi
 
 	if [[ -s "$logFile" ]]; then
-		local tmpFile="$1-$RANDOM.tmp"
 		if tr -d '\r' < "$logFile" | awk "$PORT_NAMES_AWK" > "${tmpFile}" && [[ -s "$tmpFile" ]]; then
 			mv "${tmpFile}" "${jqFile}"
 		else
 			echoErr "Empty port names file"
-			rm -f "$tmpFile"
 			err=1
 		fi
 	else
 		echoErr "** No Show Run output"
 		err=1
 	fi
-	# this contains the switch configuration: only keep it when debugging port discovery with -w
-	if [[ -z "${VERBOSE_PORT_DISCOVERY:-}" ]]; then rm -f "$logFile"; fi
 	return "$err"
 
 }
@@ -466,7 +489,7 @@ function invokeMcaDump() {
 		*)								echo "Unknown device Type: '${DEVICE_TYPE:-}'"; usage ;;
 	esac
 	
-	local errorFile; errorFile=$(mktemp /tmp/mca-dump-short-XXXXXX)
+	local errorFile; errorFile=$(mktemp "${TMP_DIR}/ssh-XXXXXX")
 	#shellcheck disable=SC2086
 	output=$(timeout --signal=HUP --kill-after=5 "$(remainingTime)"\
 		 ${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}"\
@@ -506,7 +529,7 @@ function invokeMcaDump() {
 			fi			
 		fi		
 		if (( ! exitCode )); then
-			errorFile=$(mktemp /tmp/jq-XXXXXX)
+			errorFile=$(mktemp "${TMP_DIR}/jq-XXXXXX")
 			local jqInput=${output}
 			output=
 			#shellcheck disable=SC2086
@@ -529,7 +552,7 @@ function invokeMcaDump() {
 		# do not wait anymore for retrievePortNamesInto
 		# this will ensure we don't time out, but sometimes we will use an older file
 		# wait 
-		errorFile=$(mktemp /tmp/jq-XXXXXX)
+		errorFile=$(mktemp "${TMP_DIR}/jq-XXXXXX")
 		local jqInput="${output}"
 		output=
 		# no pipe here: output would be set in a subshell and lost
@@ -701,6 +724,15 @@ if [[ -n "${PASSWORD_FILE_PATH}" ]] && [[ "${PASSWORD_FILE_PATH}" != "{\$UNIFI_S
 	PRIVKEY_OPTION=
 fi
 
+declare TMP_DIR
+if ! TMP_DIR=$(mktemp -d /tmp/mca-dump-short-XXXXXX 2>/dev/null); then
+	errorJsonWithReason "Could not create a temporary directory in /tmp"
+	exit 1
+fi
+trap cleanup EXIT
+makeLogsPrivate
+truncateLogs # cleanup does not run if we get a SIGKILL
+
 declare JQ_PROGRAM="${SWITCH_DISCOVERY_DIR}/switchPorts-${TARGET_DEVICE}.jq"
 if [[ ${DEVICE_TYPE:-} == 'SWITCH_DISCOVERY' ]]; then
 	startSwitchDiscovery "$JQ_PROGRAM"  # asynchronously discover port names
@@ -732,9 +764,6 @@ if (( EXIT_CODE )); then
 fi
 
 echo "${OUTPUT}"
-
-truncateFileOnceADay "$errFile"
-truncateFileOnceADay "$logFile"
 
 exit $EXIT_CODE
 
