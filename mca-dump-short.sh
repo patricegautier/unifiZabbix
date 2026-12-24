@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #shellcheck disable=SC2329
 
+# Do not add 'set -e': errors are handled explicitly by checking $? so that we can return a JSON error
 set -uo pipefail
-set -e
 
 declare HE_RSA_SSH_KEY_OPTIONS='-o PubkeyAcceptedKeyTypes=+ssh-rsa -o HostKeyAlgorithms=+ssh-rsa'
 
@@ -47,24 +47,27 @@ function runWithTimeout () {
 }
 
 
-function errorJsonWithReason() {
-	local reason; reason=$(echo "$1" | tr -d "\"'\n\r" )
+# usage: jsonWithReason <errorKey> <reason>
+function jsonWithReason() {
+	local key=$1
+	# Quotes and backslashes are dropped and control characters become spaces, so that the JSON is always valid
+	local reason; reason=$(printf '%s' "$2" | tr -d "\"'\\\\" | tr '[:cntrl:]' ' ')
 	local t; t=$(date +"%T")
-	echo '{ "at":"'"${t}"'", "r":"'"${reason}"'", "device":"'"${TARGET_DEVICE}"'", "mcaDumpError":"Error" }' 
+	echo '{ "at":"'"${t}"'", "r":"'"${reason}"'", "device":"'"${TARGET_DEVICE:-}"'", "'"${key}"'":"Error" }'
 }
 
-function validationErrorJsonWithReason() {
-	local reason; reason=$(echo "$1" | tr -d "\"'\n\r" )
-	local t; t=$(date +"%T")
-	echo '{ "at":"'"${t}"'", "r":"'"${reason}"'", "device":"'"${TARGET_DEVICE}"'", "mcaDumpValidationError":"Error" }' 
-}
+function errorJsonWithReason() 				{ jsonWithReason mcaDumpError "$1"; }
+function validationErrorJsonWithReason() 	{ jsonWithReason mcaDumpValidationError "$1"; }
+function timeoutJsonWithReason() 			{ jsonWithReason mcaDumpTimeout "$1"; }
 
-function timeoutJsonWithReason() {
-	local reason; reason=$(echo "$1" | tr -d "\"'\n\r" )
-	local t; t=$(date +"%T")
-	echo '{ "at":"'"${t}"'", "r":"'"${reason}"'", "device":"'"${TARGET_DEVICE}"'", "mcaDumpTimeout":"Error" }' 
-}
+# 124: timed out, 137: timed out and had to be killed
+function isTimeoutCode() { (( $1 == 124 || $1 == 137 )); }
 
+# Seconds left before TIMEOUT expires. SECONDS is reset right before we start talking to the device
+function remainingTime() {
+	local remaining=$(( TIMEOUT - SECONDS ))
+	echo $(( remaining > 1 ? remaining : 1 ))	# never 0, which means no limit to timeout
+}
 
 function insertWarningIntoJsonOutput() {
 	local warning=$1
@@ -81,21 +84,22 @@ function echoErr() {
 		echo "Command: ${FULL_ARGS}"
 		echo
 		echo "  ${error}"
-	} >> "${errFile}"
+	} 2>/dev/null >> "${errFile}"
 	if [[ -f "/./.dockerenv" ]]; then   # also echo the error to docker logs if running inside a container
-		echo "  ${error}" >> /proc/1/fd/1
+		echo "  ${error}" 2>/dev/null >> /proc/1/fd/1
 	fi
-	echo "$error" >&2
+	# Zabbix appends stderr to the item value, which would corrupt the JSON
+	if [[ -n "${VERBOSE:-}" ]]; then echo "$error" >&2; fi
 }
 
 function issueSSHCommand() {
 	local command=$*
  	if [[ -n "${VERBOSE:-}" ]]; then
  		#shellcheck disable=SC2086
- 		echo ${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}" "$command"
+ 		echo ${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}" "$command" >&2
  	fi
  	#shellcheck disable=SC2086
-	${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}" "$command"
+	timeout --signal=HUP --kill-after=5 "$(remainingTime)" ${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}" "$command"
 }
 
 declare TRUNCATE_SIZE=1000000 # 1M
@@ -130,21 +134,29 @@ function truncateFileOnceADay() {
 # Fan Discovery
 
 function fanDiscovery() {
-	local -n exitCode=$1
-	exitCode=0
-	shift
-	local sensors; sensors=$(issueSSHCommand sensors | grep -E "^fan[0-9]:" | cut -d' ' -f1)
+	local -n exitCode=$1; exitCode=0
+	local -n output=$2; output=
+	local errorFile; errorFile=$(mktemp /tmp/mca-dump-short-XXXXXX)
+	local sensors; sensors=$(issueSSHCommand sensors 2> "${errorFile}")
 	exitCode=$?
-	if (( exitCode == 0 )); then
-		local first=true
-		echo -n "[ "
-		for fan in $sensors; do
-			if [[ -n "$fan" ]]; then 
-				if [[ -z "$first" ]]; then echo -n ","; else first=; fi				
-				echo -n "{ \"name\": \"${fan::-1}\" }"
-			fi
+	local sshErrors; sshErrors=$(cat "${errorFile}")
+	rm -f "${errorFile}"
+	if [[ -n "${VERBOSE}${VERBOSE_SSH}" && -n "${sshErrors}" ]]; then echoErr "${sshErrors}"; fi
+
+	if isTimeoutCode "$exitCode"; then
+		output=$(timeoutJsonWithReason "timeout ($exitCode)")
+	elif (( exitCode )); then
+		output=$(errorJsonWithReason "Remote pb: ${sshErrors} ${sensors}")
+	else
+		# having no fans is not an error: return an empty list
+		local fan
+		local separator=
+		output="[ "
+		for fan in $(echo "${sensors}" | grep -E "^fan[0-9]:" | cut -d: -f1); do
+			output+="${separator}{ \"name\": \"${fan}\" }"
+			separator=","
 		done
-		echo -n " ]"
+		output+=" ]"
 	fi
 }
 
@@ -181,7 +193,10 @@ match($0, "^interface [A-z0-9]+$") {
 			desc="-"
 		else
 			desc="(" desc ")"
-		printf ".port_table[" portId-1 "] += { \"port_desc\": \"" desc "\" }"
+		# escape backslashes and double quotes for jq
+		gsub(/\\/, "&&", desc)
+		gsub(/"/, "\\\\&", desc)
+		printf "%s", ".port_table[" portId-1 "] += { \"port_desc\": \"" desc "\" }"
 	}'
 
 
@@ -193,7 +208,7 @@ function startSwitchDiscovery() {
 	local err=0
 	local jqProgram=$1
 	local exp; exp=$(command -v expect)
-	if [[ -z "${exp}" ]]; then exp=$(ls /usr/bin/expect); fi
+	if [[ -z "${exp}" ]]; then exp=$(ls /usr/bin/expect 2>/dev/null); fi
 	if [[ -z "${exp}" ]]; then 
 		OUTPUT=$(errorJsonWithReason "please install 'expect' to run SWITCH_DISCOVERY")
 		return 1
@@ -208,7 +223,8 @@ function startSwitchDiscovery() {
 		if [[ -n "${VERBOSE_PORT_DISCOVERY:-}" ]]; then
 			runWithTimeout 60 retrievePortNamesInto "${jqProgram}" || err=$?
 		else
-			runWithTimeout 60 retrievePortNamesInto "${jqProgram}" > /dev/null  < /dev/null & disown
+			# stderr must be redirected as well, otherwise Zabbix waits for this background job to complete
+			runWithTimeout 60 retrievePortNamesInto "${jqProgram}" > /dev/null 2>&1 < /dev/null & disown
 		fi
 	fi
 	return $err
@@ -260,12 +276,12 @@ function retrievePortNamesInto() {
 
 	  	# }	  	
 	  	
-	  	"USW-Flex" {
+	  	"USW-Flex\r\n" {
 		  log_file -noappend ${logFile};
 		  send_log "interface 0/1\r\n"
 		  send_log "description 'Port 1'\r\n"
 		  send_log "interface 0/2\r\n"
-		  send_log "description 'Port 2;\r\n"
+		  send_log "description 'Port 2'\r\n"
 		  send_log "interface 0/3\r\n"
 		  send_log "description 'Port 3'\r\n"
 		  send_log "interface 0/4\r\n"
@@ -326,24 +342,25 @@ EOD
 				cat "$logFile"
 			fi
 		} >> "${errFile}"
+		rm -f "$logFile"
 		exit "${exitCode}"
 	fi
 
-	if [[ -s "$logFile" ]]; then 
-		#shellcheck disable=SC2002
+	if [[ -s "$logFile" ]]; then
 		local tmpFile="$1-$RANDOM.tmp"
-		cat "$logFile" | tr -d '\r' | awk "$PORT_NAMES_AWK" > "${tmpFile}"
-		if [[ -s "$tmpFile" ]]; then 
+		if tr -d '\r' < "$logFile" | awk "$PORT_NAMES_AWK" > "${tmpFile}" && [[ -s "$tmpFile" ]]; then
 			mv "${tmpFile}" "${jqFile}"
 		else
-			echoErr "Empty port names file"	
+			echoErr "Empty port names file"
+			rm -f "$tmpFile"
 			err=1
 		fi
-		#rm -f "$logFile" "$tmpFile" 2>/dev/null
 	else
 		echoErr "** No Show Run output"
 		err=1
 	fi
+	# this contains the switch configuration: only keep it when debugging port discovery with -w
+	if [[ -z "${VERBOSE_PORT_DISCOVERY:-}" ]]; then rm -f "$logFile"; fi
 	return "$err"
 
 }
@@ -362,8 +379,8 @@ function insertPortNamesIntoJson() {
 		out=$(echo "${json}" | jq -f "${jqProgramFile}" -r)
 		#rm "$jqProgramFile" 2>/dev/null # we now leave it for the next guy
 	else
+		# expected the first time around: port names are still being discovered in the background
 		echoErr "Empty jqProgramFile"
-		exit 1
 		#shellcheck disable=SC2034
 		out=$json
 	fi
@@ -379,15 +396,14 @@ function invokeUpToNTimesWithDelay() {
 	shift 2
 	local returnCode=0
 	local invocations
-	for (( invocations=0; invocations < count; invocations++ )); do
+	for (( invocations=1; invocations <= count; invocations++ )); do
 		"$@"
 		returnCode=$?
-		if (( returnCode==0 || returnCode != RETRIABLE_ERROR )); then
-			invocations=$count
-		else
-			echoErr " Warning: Retrying $1 request"
-			sleep "$delay"
-		fi
+		if (( returnCode != RETRIABLE_ERROR || invocations == count )); then break; fi
+		# all attempts share the same TIMEOUT
+		if (( SECONDS + delay >= TIMEOUT )); then break; fi
+		echoErr " Warning: Retrying $1 request"
+		sleep "$delay"
 	done
 	return $returnCode
 }
@@ -428,12 +444,15 @@ function invokeMcaDump() {
 		*)								echo "Unknown device Type: '${DEVICE_TYPE:-}'"; usage ;;
 	esac
 	
-	local errorFile="/tmp/mca-dump-short-$RANDOM$RANDOM.err"
+	local errorFile; errorFile=$(mktemp /tmp/mca-dump-short-XXXXXX)
 	#shellcheck disable=SC2086
-	output=$(timeout --signal=HUP --kill-after=5 "${TIMEOUT}"\
+	output=$(timeout --signal=HUP --kill-after=5 "$(remainingTime)"\
 		 ${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}"\
-		 ${delay:+sleep ${delay}\;} mca-dump)
+		 ${delay:+sleep ${delay}\;} mca-dump 2> "${errorFile}")
 	exitCode=$?
+	local sshErrors; sshErrors=$(cat "${errorFile}")
+	rm -f "${errorFile}"
+	if [[ -n "${VERBOSE}${VERBOSE_SSH}" && -n "${sshErrors}" ]]; then echoErr "${sshErrors}"; fi
 	#shellcheck disable=SC2034
 	jsonOutput="${output}"
 
@@ -442,14 +461,14 @@ function invokeMcaDump() {
  		echoErr "${jsonOutput}"
 	fi
 	
-	if (( exitCode == 124  )); then
+	if isTimeoutCode "$exitCode"; then
 		output=$(timeoutJsonWithReason "timeout ($exitCode)")
 	elif (( exitCode )) || [[ -z "${output}" ]]; then
-		output=$(errorJsonWithReason "$(echo "Remote pb: "; echo "${output}" )")
+		output=$(errorJsonWithReason "Remote pb: ${sshErrors} ${output}")
 		exitCode=1
 	else
 		if [[ -n "${JQ_VALIDATOR:-}" ]]; then
-			local validation; validation=$(echo "${output}" | jq "${JQ_VALIDATOR}")
+			local validation; validation=$(echo "${output}" | jq "${JQ_VALIDATOR}" 2>/dev/null)
 			exitCode=$?
 			if [[ -z "${validation}"  || "${validation}" == "false" ]] || (( exitCode )); then
 				output=$(validationErrorJsonWithReason "validationError: ${JQ_VALIDATOR}")
@@ -457,7 +476,7 @@ function invokeMcaDump() {
 			fi
 		fi
 		if (( ! exitCode )) && [[ -n "${JQ_OPTION_VALIDATOR:-}" ]]; then
-			local optionValidation; optionValidation=$(echo "${output}" | jq "${JQ_OPTION_VALIDATOR}")
+			local optionValidation; optionValidation=$(echo "${output}" | jq "${JQ_OPTION_VALIDATOR}" 2>/dev/null)
 			exitCode=$?
 			if [[ -z "${optionValidation}" ]] || [[ "${optionValidation}" == "false" ]] || (( exitCode != 0 )); then				
 				local message=${OPTION_MESSAGE["${DEVICE_TYPE}"]:-"unknownWarning"}
@@ -465,7 +484,7 @@ function invokeMcaDump() {
 			fi			
 		fi		
 		if (( ! exitCode )); then
-			local errorFile="/tmp/jq$RANDOM$RANDOM.err"
+			errorFile=$(mktemp /tmp/jq-XXXXXX)
 			local jqInput=${output}
 			output=
 			#shellcheck disable=SC2086
@@ -488,11 +507,13 @@ function invokeMcaDump() {
 		# do not wait anymore for retrievePortNamesInto
 		# this will ensure we don't time out, but sometimes we will use an older file
 		# wait 
-		errorFile="/tmp/jq${RANDOM}${RANDOM}.err"
+		errorFile=$(mktemp /tmp/jq-XXXXXX)
 		local jqInput="${output}"
 		output=
-		insertPortNamesIntoJson output "${jqProgram}" "${jqInput}" |tee -a "${errorFile}" >&2
+		# no pipe here: output would be set in a subshell and lost
+		insertPortNamesIntoJson output "${jqProgram}" "${jqInput}" > "${errorFile}" 2>&1
 		local code=$?
+		if [[ -n "${VERBOSE:-}" ]]; then cat "${errorFile}" >&2; fi
 		if (( code )) || [[ -z "${output}" ]]; then
 			output=$(errorJsonWithReason "insertPortNamesIntoJson failed with error code $code; $(cat "$errorFile")")
 			exitCode=1
@@ -515,12 +536,12 @@ function usage() {
 	fi
 	
 	cat <<- EOF
-	Usage ${0}  -i privateKeyPath -p <passwordFilePath> -u user -v -d targetDevice [-t AP|SWITCH|SWITCH_FEATURE_DISCOVERY|SWITCH_DISCOVERY|UDMP|UDMP_FAN_DISCOVERY|UDMP_TEMP_DISCOVERY|USG|USG-LITE]
+	Usage ${0}  -i privateKeyPath -p <passwordFilePath> -u user -v -d targetDevice [-t AP|SWITCH|SWITCH_FEATURE_DISCOVERY|SWITCH_DISCOVERY|UDMP|UDMP_FAN_DISCOVERY|USG|USG-LITE]
 	  -i specify private public key pair path
 	  -p specify password file path to be passed to sshpass -f. Note if both -i and -p are provided, the password file will be used
 	  -u SSH user name for Unifi device
 	  -d IP or FQDN for Unifi device
-	  -o alternate port for SSH connection
+	  -P alternate port for SSH connection
 	  -t Unifi device type
 	  -v verbose and non compressed output
 	  -w verbose output for port discovery
@@ -533,12 +554,22 @@ function usage() {
 	exit 1
 }
 
-function checkOptForMissingMacro() {
-	local v=$1
-	local t=$2
-	if [[ "$v" == "{\$$t}" ]]; then
-		echo "Please set the {\$$t} macro in zabbix > Administration"
-	fi
+# true if Zabbix passed the macro name through because it is not set
+function isUnresolvedMacro() {
+	local value=$1
+	local macro=$2
+	[[ "$value" == "{\$${macro}}" ]]
+}
+
+declare DEFAULT_TIMEOUT=15
+declare MIN_TIMEOUT=3
+# We give the device 1s less than our caller's timeout, so that we have time to report.
+# Anything that is not a number of seconds, like an unresolved macro, gets the default
+function timeoutFromOption() {
+	local seconds=$DEFAULT_TIMEOUT
+	if [[ "$1" =~ ^([0-9]+)s?$ ]]; then seconds=$(( 10#${BASH_REMATCH[1]} )); fi
+	if (( seconds < MIN_TIMEOUT )); then seconds=$MIN_TIMEOUT; fi
+	echo $(( seconds - 1 ))
 }
 
 #------------------------------------------------------------------------------------------------
@@ -561,10 +592,11 @@ declare BATCH_MODE=
 while getopts 'i:u:t:hd:vp:wm:o:OV:U:P:ebx' OPT
 do
   case $OPT in
-    i) 	checkOptForMissingMacro "${OPTARG}" "UNIFI_SSH_PRIV_KEY_PATH}"
-    	PRIVKEY_OPTION="-i "${OPTARG} ;;
-    u) 	checkOptForMissingMacro "${OPTARG}" "USER}"
-    	USER=${OPTARG} ;;
+    i) 	# the macro is legitimately not set when using a password file
+    	if ! isUnresolvedMacro "${OPTARG}" UNIFI_SSH_PRIV_KEY_PATH; then
+    		PRIVKEY_OPTION="-i "${OPTARG}
+    	fi ;;
+    u) 	USER=${OPTARG} ;;
     t) 	DEVICE_TYPE=${OPTARG} ;;
     d) 	TARGET_DEVICE=${OPTARG} ;;
     P) 	TARGET_DEVICE_PORT=${OPTARG} ;;
@@ -572,7 +604,7 @@ do
     p) 	PASSWORD_FILE_PATH=${OPTARG} ;;
     w) 	VERBOSE_PORT_DISCOVERY=true ;;
     m) 	logFile=${OPTARG} ;;
-    o) 	TIMEOUT=$(( OPTARG-1 )) ;;
+    o) 	TIMEOUT=$(timeoutFromOption "${OPTARG}") ;;
     O) 	ECHO_OUTPUT=true ;;
     V) 	JQ_VALIDATOR=${OPTARG} ;;
     x)	set -x ;;
@@ -625,6 +657,10 @@ if [[ -z "${USER:-}" ]]; then
 	echo "Please specify a username with -u" >&2
 	usage
 fi
+if isUnresolvedMacro "${USER}" UNIFI_USER; then
+	errorJsonWithReason "Please set the {\$UNIFI_USER} macro in zabbix > Administration"
+	exit 1
+fi
 
 
 if [[ -z "${JQ_VALIDATOR:-}" ]]; then
@@ -649,9 +685,10 @@ if [[ ${DEVICE_TYPE:-} == 'SWITCH_DISCOVERY' ]]; then
 	EXIT_CODE=$?
 fi
 
+SECONDS=0	# see remainingTime
 if (( EXIT_CODE == 0 )); then
 	case "${DEVICE_TYPE}" in
-		UDMP_FAN_DISCOVERY)	fanDiscovery EXIT_CODE OUTPUT JSON_OUTPUT ;;
+		UDMP_FAN_DISCOVERY)	fanDiscovery EXIT_CODE OUTPUT ;;
 		*)					invokeUpToNTimesWithDelay 2 0 invokeMcaDump "$DEVICE_TYPE" "$JQ_PROGRAM" EXIT_CODE OUTPUT JSON_OUTPUT ;;
 	esac
 fi
