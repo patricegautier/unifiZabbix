@@ -50,11 +50,14 @@ fi
 if [[ -n "${VERBOSE}" ]]; then set -x; fi
 
 declare err=0
+# jq escapes the values. They go through the environment and stdin, to keep them out of ps
+LoginJSON=$(SP_USERNAME="$USERNAME" SP_PASSWORD="$PASSWORD" jq -nc '{ jsonrpc: "2.0", id: 1, method: "call", params:
+	[ "00000000000000000000000000000000", "session", "login", { username: env.SP_USERNAME, password: env.SP_PASSWORD, timeout: 30 } ] }') || exit $?
 SessionJSON=$(curl -s "https://$TARGET/ubus"\
  	--insecure \
  	-H "Content-Type: application/json" \
 	-H "Accept: application/json"\
-	--data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"call\",\"params\":[\"00000000000000000000000000000000\",\"session\",\"login\",{\"username\":\"$USERNAME\",\"password\":\"$PASSWORD\",\"timeout\":30}]}") || err=$?
+	--data @- <<< "$LoginJSON") || err=$?
 	
 if (( err )); then
 	echo "Failed to connect to https://$TARGET/ubus" >&2
@@ -63,12 +66,13 @@ fi
 
 if [[ -n "${VERBOSE}" ]]; then echo "${SessionJSON}"; fi	
 	         	 
-SESSION_ID=$(echo "${SessionJSON}" | jq ".result[1].ubus_rpc_session")
+# a failed login has no session
+SESSION_ID=$(echo "${SessionJSON}" | jq -r '.result[1].ubus_rpc_session // empty')
 
 if [[ -n "${VERBOSE}" ]]; then echo SessionID="${SESSION_ID}"; fi
 
 if [[ -z "${SESSION_ID}" ]]; then 
-	echo "Could not retrieve Session ID: ${SessionJSON}"
+	echo "Could not retrieve Session ID: ${SessionJSON}" >&2
 	exit 1
 else
 	err=0
@@ -76,7 +80,7 @@ else
 		--insecure\
 		-H "Content-Type: application/json"\
 		-H "Accept: application/json"\
-		--data "{\"jsonrpc\":\"2.0\",\"id\":344,\"method\":\"call\",\"params\":[$SESSION_ID,\"battery\",\"stats\",{\"timeout\":30}]}") || err=$?
+		--data @- <<< "{\"jsonrpc\":\"2.0\",\"id\":344,\"method\":\"call\",\"params\":[\"$SESSION_ID\",\"battery\",\"stats\",{\"timeout\":30}]}") || err=$?
 	if (( err )); then
 		echo "Failed to retrieve battery data from https://$TARGET/ubus" >&2
 		exit "$err"

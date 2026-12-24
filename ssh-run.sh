@@ -16,43 +16,42 @@ EOF
 	exit 2
 }
 
-declare SSHPASS_OPTIONS=
-declare PRIVKEY_OPTION=
+declare -a SSHPASS_OPTIONS=()
+declare -a PRIVKEY_OPTION=()
 declare PASSWORD_FILE_PATH=
-declare SSH_OPTIONS="-o LogLevel=Error -o StrictHostKeyChecking=accept-new"
+declare -a SSH_OPTIONS=( -o LogLevel=Error -o StrictHostKeyChecking=accept-new )
 
 while getopts 'i:u:hd:vp:rn' OPT
 do
   case $OPT in
-    i) PRIVKEY_OPTION="-i "${OPTARG} ;;
+    i) PRIVKEY_OPTION=( -i "${OPTARG}" ) ;;
     u) USER=${OPTARG} ;;
     d) TARGET_DEVICE=${OPTARG} ;;
     v) VERBOSE="-v" ;;
     p) PASSWORD_FILE_PATH=${OPTARG} ;;
-    r) SSH_OPTIONS+=" -o PubkeyAcceptedKeyTypes=+ssh-rsa -o HostKeyAlgorithms=+ssh-rsa" ;;
+    r) SSH_OPTIONS+=( -o PubkeyAcceptedKeyTypes=+ssh-rsa -o HostKeyAlgorithms=+ssh-rsa ) ;;
     n) true ;;
     *) usage ;;
   esac
 done
 
 shift $((OPTIND-1))
-declare -a REMOTE_COMMAND=( "$@ ")
+declare -a REMOTE_COMMAND=( "$@" )
 
 # {$UNIFI_SSHPASS_PASSWORD_PATH} means the macro didn't resolve in Zabbix
 if [[ -n "${PASSWORD_FILE_PATH}" ]] && [[ "${PASSWORD_FILE_PATH}" != "{\$UNIFI_SSHPASS_PASSWORD_PATH}" ]]; then 
-	SSHPASS_OPTIONS="-f ${PASSWORD_FILE_PATH} ${VERBOSE:-}"
-	PRIVKEY_OPTION=
+	SSHPASS_OPTIONS=( -f "${PASSWORD_FILE_PATH}" ${VERBOSE:+"$VERBOSE"} )
+	PRIVKEY_OPTION=()
 fi
 
 if [[ -n "${VERBOSE:-}" ]]; then
-	# shellcheck disable=SC2086
-   	echo ssh ${SSH_OPTIONS} ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}" "${REMOTE_COMMAND[@]}"
+   	echo ssh "${SSH_OPTIONS[@]}" "${PRIVKEY_OPTION[@]}" "${USER}@${TARGET_DEVICE}" "${REMOTE_COMMAND[@]}"
 fi
 
-if [[ -n "${SSHPASS_OPTIONS}" ]]; then
-	# shellcheck disable=SC2086
-	sshpass "${SSHPASS_OPTIONS}" ssh ${SSH_OPTIONS} ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}" "${REMOTE_COMMAND[@]}"
+if (( ${#SSHPASS_OPTIONS[@]} )); then
+	# shellcheck disable=SC2029
+	sshpass "${SSHPASS_OPTIONS[@]}" ssh "${SSH_OPTIONS[@]}" "${USER}@${TARGET_DEVICE}" "${REMOTE_COMMAND[@]}"
 else
-	# shellcheck disable=SC2086,SC2029
-	ssh ${SSH_OPTIONS} ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}" "${REMOTE_COMMAND[@]}"
+	# shellcheck disable=SC2029
+	ssh "${SSH_OPTIONS[@]}" "${PRIVKEY_OPTION[@]}" "${USER}@${TARGET_DEVICE}" "${REMOTE_COMMAND[@]}"
 fi
