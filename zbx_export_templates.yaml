@@ -3052,23 +3052,27 @@ zabbix_export:
         - uuid: b7a28c7b13a94f8f9317ba6466c1d4f0
           name: mca-dump-switch-discovery
           type: EXTERNAL
-          key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          key: 'wrapZabbix.sh["inspectController.sh","--json","--portsOfDevice={HOST.CONN}","--site={$SITE}"]'
           delay: '{$UNIFI_DISCOVERY_FREQUENCY}'
           history: '0'
           trends: '0'
-          status: DISABLED
           value_type: TEXT
           preprocessing:
-            - type: CHECK_JSON_ERROR
+            - type: JAVASCRIPT
               parameters:
-                - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
-            - type: CHECK_JSON_ERROR
-              parameters:
-                - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
+                - |-
+                  var devices;
+                  try { devices = JSON.parse(value); } catch (e) { throw value.trim().split('\n')[0] || 'no output'; }
+                  if (devices.length !== 1) { throw 'Expected 1 switch, the controller returned ' + devices.length; }
+                  return JSON.stringify({ port_table: devices[0].ports.map(function (p) {
+                  	var name = (p.name || '').replace(/\s+/g, ' ').trim();
+                  	return {
+                  		port_idx: p.port,
+                  		port_desc: (name === '' || name === 'Port ' + p.port) ? '-' : '(' + name + ')',
+                  		is_uplink: p.isUplink,
+                  		media: p.media
+                  	};
+                  }) });
           tags:
             - tag: Application
               value: Power
@@ -3671,7 +3675,7 @@ zabbix_export:
                     host: 'Unifi Switch'
                     key: 'tx_port_[{#PORT_IDX}]'
           master_item:
-            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+            key: 'wrapZabbix.sh["inspectController.sh","--json","--portsOfDevice={HOST.CONN}","--site={$SITE}"]'
           lld_macro_paths:
             - lld_macro: '{#LOCAL_PORT_NAME}'
               path: $.local_port_name
