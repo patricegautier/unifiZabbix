@@ -3052,27 +3052,22 @@ zabbix_export:
         - uuid: b7a28c7b13a94f8f9317ba6466c1d4f0
           name: mca-dump-switch-discovery
           type: EXTERNAL
-          key: 'wrapZabbix.sh["inspectController.sh","--json","--portsOfDevice={HOST.CONN}","--site={$SITE}"]'
+          key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
           delay: '{$UNIFI_DISCOVERY_FREQUENCY}'
           history: '0'
           trends: '0'
           value_type: TEXT
           preprocessing:
-            - type: JAVASCRIPT
+            - type: CHECK_JSON_ERROR
               parameters:
-                - |-
-                  var devices;
-                  try { devices = JSON.parse(value); } catch (e) { throw value.trim().split('\n')[0] || 'no output'; }
-                  if (devices.length !== 1) { throw 'Expected 1 switch, the controller returned ' + devices.length; }
-                  return JSON.stringify({ port_table: devices[0].ports.map(function (p) {
-                  	var name = (p.name || '').replace(/\s+/g, ' ').trim();
-                  	return {
-                  		port_idx: p.port,
-                  		port_desc: (name === '' || name === 'Port ' + p.port) ? '-' : '(' + name + ')',
-                  		is_uplink: p.isUplink,
-                  		media: p.media
-                  	};
-                  }) });
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: $.mcaDumpError.reason
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpValidationError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: $.mcaDumpValidationError.reason
           tags:
             - tag: Application
               value: Power
@@ -3675,7 +3670,7 @@ zabbix_export:
                     host: 'Unifi Switch'
                     key: 'tx_port_[{#PORT_IDX}]'
           master_item:
-            key: 'wrapZabbix.sh["inspectController.sh","--json","--portsOfDevice={HOST.CONN}","--site={$SITE}"]'
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
           lld_macro_paths:
             - lld_macro: '{#LOCAL_PORT_NAME}'
               path: $.local_port_name
@@ -3757,6 +3752,924 @@ zabbix_export:
                   calc_fnc: ALL
                   item:
                     host: 'Unifi Switch'
+                    key: '_[{#TEMPERATURE_KEY_NAME}]'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_FEATURE_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          lld_macro_paths:
+            - lld_macro: '{#OVERHEATING_KEY_NAME}'
+              path: $.overheating_key_name
+            - lld_macro: '{#TEMPERATURE_KEY_NAME}'
+              path: $.temperature_key_name
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - '$[?(@.has_temperature=="true")]'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: '[]'
+      macros:
+        - macro: '{$UNIFI_LOAD_AVERAGE_HIGH}'
+          value: '5'
+        - macro: '{$UNIFI_LOAD_AVERAGE_MEDIUM}'
+          value: '4'
+    - uuid: 05046744c8d341738031d297e9da824f
+      template: 'Unifi Switch Site Elf'
+      name: 'Unifi Switch (Site Elf)'
+      description: 'Unifi Switch, with the ports discovered from the controller by siteElf. Requires {$SITE}'
+      templates:
+        - name: 'Unsupported Item'
+      groups:
+        - name: Patrice
+        - name: Unifi
+        - name: unifiZabbix
+        - name: 'Unifi Zabbix Export'
+      items:
+        - uuid: d82898c0660f46dc9923b8c579a4d851
+          name: 'CPU Utilization'
+          type: DEPENDENT
+          key: cpu
+          delay: '0'
+          history: 90d
+          units: '%'
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - '$.[''system-stats''].cpu'
+            - type: JAVASCRIPT
+              parameters:
+                - 'return Math.round(value)'
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: CUSTOM_ERROR
+              error_handler_params: 'Incorrect Utilization'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          tags:
+            - tag: Application
+              value: Host
+        - uuid: db752aa9d9ae4332b15f1e054d904d06
+          name: 'CPU Smooth'
+          type: CALCULATED
+          key: cpu_smooth
+          delay: '{$UNIFI_CHECK_FREQUENCY}'
+          history: 90d
+          value_type: FLOAT
+          units: '%'
+          params: 'avg(//cpu,{$UNIFI_SMOOTHING_PERIOD})'
+          tags:
+            - tag: Application
+              value: Host
+        - uuid: 7000ed4e1f6047a0abc7b116571c35ac
+          name: ping
+          type: SIMPLE
+          key: 'icmpping[]'
+          delay: '{$UNIFI_CHECK_FREQUENCY}'
+          history: 90d
+          triggers:
+            - uuid: 9448330cb41b40a389ad6dc7ee0b29d7
+              expression: 'max(/Unifi Switch Site Elf/icmpping[],{$UNIFI_ALERT_PERIOD})=0'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'min(/Unifi Switch Site Elf/icmpping[],{$UNIFI_ALERT_PERIOD})>0'
+              name: 'Switch {HOST.NAME} is not pingable'
+              priority: WARNING
+              manual_close: 'YES'
+        - uuid: 690d1b5dd14f4fdaaca3c4c75b8726df
+          name: 'Load Average 1mn'
+          type: DEPENDENT
+          key: load_avg_1mn
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: DISCARD_VALUE
+            - type: JSONPATH
+              parameters:
+                - $.sys_stats.loadavg_1
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: CUSTOM_ERROR
+              error_handler_params: 'Incorrect Load Average'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+        - uuid: 09c6bb437bba44b4a36b4ea1e9119857
+          name: 'Load Average 5mn'
+          type: DEPENDENT
+          key: load_avg_5mn
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: DISCARD_VALUE
+            - type: JSONPATH
+              parameters:
+                - $.sys_stats.loadavg_5
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: CUSTOM_ERROR
+              error_handler_params: 'Incorrect Load Average'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+        - uuid: 1338fcb1ba4b4a0db0019bc3c80b6658
+          name: 'Load Average 15mn'
+          type: DEPENDENT
+          key: load_avg_15mn
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: DISCARD_VALUE
+            - type: JSONPATH
+              parameters:
+                - $.sys_stats.loadavg_15
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: CUSTOM_ERROR
+              error_handler_params: 'Incorrect Load Average'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+        - uuid: edde956e189e4e8aaeb5b335ef647377
+          name: 'mac address'
+          type: DEPENDENT
+          key: mac_address
+          delay: '0'
+          history: 90d
+          trends: '0'
+          value_type: TEXT
+          inventory_link: MACADDRESS_A
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - $.mac
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          tags:
+            - tag: Application
+              value: Host
+        - uuid: 818712c22af242af8d9e78ab4705e7e4
+          name: mca-dump
+          type: EXTERNAL
+          key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          delay: '{$UNIFI_CHECK_FREQUENCY}'
+          history: '0'
+          trends: '0'
+          value_type: TEXT
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: $.mcaDumpError.reason
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpValidationError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: $.mcaDumpValidationError.reason
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpTimeout
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: Application
+              value: Host
+        - uuid: 9d03fd332cdd49e88d7a011736521925
+          name: mca-dump-switch-discovery
+          type: EXTERNAL
+          key: 'wrapZabbix.sh["inspectController.sh","--json","--portsOfDevice={HOST.CONN}","--site={$SITE}"]'
+          delay: '{$UNIFI_DISCOVERY_FREQUENCY}'
+          history: '0'
+          trends: '0'
+          value_type: TEXT
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                  var devices;
+                  try { devices = JSON.parse(value); } catch (e) { throw value.trim().split('\n')[0] || 'no output'; }
+                  if (devices.length !== 1) { throw 'Expected 1 switch, the controller returned ' + devices.length; }
+                  return JSON.stringify({ port_table: devices[0].ports.map(function (p) {
+                  	var name = (p.name || '').replace(/\s+/g, ' ').trim();
+                  	return {
+                  		port_idx: p.port,
+                  		port_desc: (name === '' || name === 'Port ' + p.port) ? '-' : '(' + name + ')',
+                  		is_uplink: p.isUplink,
+                  		media: p.media
+                  	};
+                  }) });
+          tags:
+            - tag: Application
+              value: Power
+        - uuid: 129d1bc3074a46d1b01de170f3ff8536
+          name: mca-dump-feature-discovery
+          type: EXTERNAL
+          key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_FEATURE_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          delay: '{$UNIFI_DISCOVERY_FREQUENCY}'
+          history: '0'
+          trends: '0'
+          status: DISABLED
+          value_type: TEXT
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: $.mcaDumpError.reason
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpValidationError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: $.mcaDumpValidationError.reason
+          tags:
+            - tag: Application
+              value: Power
+        - uuid: ab08a579143549398e6f0c9a1ff7abe0
+          name: 'Memory Utilization'
+          type: CALCULATED
+          key: memory
+          delay: '{$UNIFI_CHECK_FREQUENCY}'
+          history: 90d
+          units: '%'
+          params: '100* last(//mem_used) / last(//mem_total)'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - 'return Math.round(value)'
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: CUSTOM_ERROR
+              error_handler_params: 'Incorrect Memory Utilization'
+          tags:
+            - tag: Application
+              value: Host
+        - uuid: cfbd77a5aba14527b55141ab5f33aa42
+          name: 'Total Memory'
+          type: DEPENDENT
+          key: mem_total
+          delay: '0'
+          history: 90d
+          units: bytes
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - $.sys_stats.mem_total
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          tags:
+            - tag: Application
+              value: Host
+        - uuid: 864ce64f20114b6ba5487650ecb79174
+          name: 'Memory Used'
+          type: DEPENDENT
+          key: mem_used
+          delay: '0'
+          history: 90d
+          units: bytes
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - $.sys_stats.mem_used
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          tags:
+            - tag: Application
+              value: Host
+        - uuid: 92dcb3022c1245b5a1e1f8270a8d2bb9
+          name: Model
+          type: DEPENDENT
+          key: model
+          delay: '0'
+          history: 90d
+          trends: '0'
+          value_type: TEXT
+          inventory_link: MODEL
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - $.model_display
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          tags:
+            - tag: Application
+              value: Host
+        - uuid: 60705b3bd4d5479b8697bf99a39d50f0
+          name: 'Total Rx Bandwidth'
+          type: DEPENDENT
+          key: total_rx_bandwidth
+          delay: '0'
+          history: 90d
+          units: bps
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - '$.port_table[*].rx_bytes.sum()'
+            - type: CHANGE_PER_SECOND
+              parameters:
+                - ''
+            - type: MULTIPLIER
+              parameters:
+                - '8'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          tags:
+            - tag: Application
+              value: Traffic
+        - uuid: 493e77df84c14ba0a2ad283e5e8b6182
+          name: 'Total Tx Bandwidth'
+          type: DEPENDENT
+          key: total_tx_bandwidth
+          delay: '0'
+          history: 90d
+          units: bps
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - '$.port_table[*].tx_bytes.sum()'
+            - type: CHANGE_PER_SECOND
+              parameters:
+                - ''
+            - type: MULTIPLIER
+              parameters:
+                - '8'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          tags:
+            - tag: Application
+              value: Traffic
+        - uuid: 276afc1fcdfc4108adc0c6b19ea43dc9
+          name: Uptime
+          type: DEPENDENT
+          key: uptime
+          delay: '0'
+          history: 90d
+          units: s
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: DISCARD_VALUE
+            - type: JSONPATH
+              parameters:
+                - $.uptime
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          tags:
+            - tag: Application
+              value: Host
+          triggers:
+            - uuid: ae0ff6a4376c4db19f6a710e585fcb91
+              expression: 'nodata(/Unifi Switch Site Elf/uptime,{$UNIFI_ALERT_PERIOD})=1'
+              name: 'Switch {HOST.NAME} is not reporting statistics'
+              priority: WARNING
+              manual_close: 'YES'
+              dependencies:
+                - name: 'Switch {HOST.NAME} is not pingable'
+                  expression: 'max(/Unifi Switch Site Elf/icmpping[],{$UNIFI_ALERT_PERIOD})=0'
+                  recovery_expression: 'min(/Unifi Switch Site Elf/icmpping[],{$UNIFI_ALERT_PERIOD})>0'
+      discovery_rules:
+        - uuid: b954818d08ea483dbcfced81d4793689
+          name: 'Fan Discovery'
+          type: DEPENDENT
+          key: fan_discovery
+          delay: '0'
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_NEVER
+          item_prototypes:
+            - uuid: afbea457b5e94b248f055f68e02ee237
+              name: 'Fan Level'
+              type: DEPENDENT
+              key: '_[{#FAN_LEVEL_KEY_NAME}]'
+              delay: '0'
+              history: 90d
+              units: '%'
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - $.fan_level
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Power
+          graph_prototypes:
+            - uuid: 0d8e8fb74b8b4d6bac8ffc44ff433346
+              name: 'Fan Level'
+              graph_items:
+                - color: 1A7C11
+                  calc_fnc: ALL
+                  item:
+                    host: 'Unifi Switch Site Elf'
+                    key: '_[{#FAN_LEVEL_KEY_NAME}]'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_FEATURE_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          lld_macro_paths:
+            - lld_macro: '{#FAN_LEVEL_KEY_NAME}'
+              path: $.fan_level_key_name
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - '$[?(@.has_fan=="true")]'
+              error_handler: CUSTOM_ERROR
+              error_handler_params: 'Fanless Switch'
+        - uuid: 1d596dcdb8ce45c18b21bce2d025eabe
+          name: 'POE Discovery'
+          type: DEPENDENT
+          key: poe_discovery
+          delay: '0'
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_NEVER
+          item_prototypes:
+            - uuid: a51bcc43c3d74aa599ed38b1f79e157d
+              name: 'Max Power'
+              type: DEPENDENT
+              key: '_[{#MAX_POWER_KEY_NAME}]'
+              delay: '0'
+              history: 90d
+              units: W
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - $.total_max_power
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '1000'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'Invalid Power'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Power
+            - uuid: ce25e136c4d241628b5135413bf221cb
+              name: 'Percent Power Consumed'
+              type: CALCULATED
+              key: '_[{#PERCENT_POWER_CONSUMED_KEY_NAME}]'
+              history: 90d
+              params: '100 * last(//_[{#TOTAL_POWER_CONSUMED_KEY_NAME}]) / last(//_[{#MAX_POWER_KEY_NAME}])'
+              preprocessing:
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '100'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'Invalid Percentage'
+              tags:
+                - tag: Application
+                  value: Power
+            - uuid: 9e4f60d000ac4a6da6549ffb38ac0c40
+              name: 'Total Power Consumed'
+              type: DEPENDENT
+              key: '_[{#TOTAL_POWER_CONSUMED_KEY_NAME}]'
+              delay: '0'
+              history: 90d
+              value_type: FLOAT
+              units: W
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - '$.port_table[*].poe_power.sum()'
+                - type: IN_RANGE
+                  parameters:
+                    - '0'
+                    - '1000'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'Invalid Power'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Power
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_FEATURE_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          lld_macro_paths:
+            - lld_macro: '{#MAX_POWER_KEY_NAME}'
+              path: $.max_power_key_name
+            - lld_macro: '{#PERCENT_POWER_CONSUMED_KEY_NAME}'
+              path: $.percent_power_consumed_key_name
+            - lld_macro: '{#TOTAL_POWER_CONSUMED_KEY_NAME}'
+              path: $.total_power_consumed_key_name
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - '$[?(@.power=="true")]'
+              error_handler: CUSTOM_ERROR
+              error_handler_params: 'No POE on this switch'
+        - uuid: 44d65e1bcc7f4ab089a1c4103574b97a
+          name: 'POE Discovery by Port'
+          type: DEPENDENT
+          key: poe_discovery_by_port
+          delay: '0'
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_NEVER
+          item_prototypes:
+            - uuid: 248b8e2ddec347648cf5cee12a7b6256
+              name: 'Power Consumed Port {#PORT_IDX}'
+              type: DEPENDENT
+              key: 'power_consumed_port[{#PORT_IDX}]'
+              delay: '0'
+              history: 90d
+              value_type: FLOAT
+              units: W
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - '$.port_table.[ ?(@.port_idx==''{#PORT_IDX}'') ].poe_power.first()'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Power
+          graph_prototypes:
+            - uuid: 505c088e12024967aaee31fc252ca866
+              name: 'Power Consumed by Port {#PORT_IDX}'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: 'Unifi Switch Site Elf'
+                    key: 'power_consumed_port[{#PORT_IDX}]'
+          master_item:
+            key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+          lld_macro_paths:
+            - lld_macro: '{#PORT_IDX}'
+              path: $.port_idx
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - '$.port_table[?(@.poe_power>=0)]'
+              error_handler: CUSTOM_ERROR
+              error_handler_params: 'No POE ports on this switch'
+        - uuid: a265389a577d40af8ea65f7a016ca283
+          name: 'Switch Port Discovery'
+          type: DEPENDENT
+          key: switch_port_discovery
+          delay: '0'
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_NEVER
+          item_prototypes:
+            - uuid: 643e1f0ef2d34e47a9cc84b46b31a3e6
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} {#PORT_DESC} Connection Speed'
+              type: DEPENDENT
+              key: 'connection_speed_[{#PORT_IDX}]'
+              delay: '0'
+              history: 90d
+              units: bps
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].speed.first()'
+                - type: MULTIPLIER
+                  parameters:
+                    - '1000000'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Traffic
+            - uuid: 221c074e06fe4ad7ad1d386224750770
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} {#PORT_DESC} Uplink'
+              type: DEPENDENT
+              key: 'is_uplink_[{#PORT_IDX}]'
+              delay: '0'
+              history: 90d
+              trends: '0'
+              value_type: CHAR
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].is_uplink.first()'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Traffic
+            - uuid: db0d7300547943899ee0807abf64134d
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} {#PORT_DESC} Rx Bandwidth'
+              type: DEPENDENT
+              key: 'rx_port_[{#PORT_IDX}]'
+              delay: '0'
+              history: 90d
+              units: bps
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].rx_bytes.first()'
+                - type: CHANGE_PER_SECOND
+                  parameters:
+                    - ''
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Traffic
+            - uuid: 672172591e6d49bc93a1132cae953c90
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} {#PORT_DESC} STP State'
+              type: DEPENDENT
+              key: 'stp_state_[{#PORT_IDX}]'
+              delay: '0'
+              history: 90d
+              trends: '0'
+              value_type: CHAR
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].stp_state.first()'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Traffic
+            - uuid: 9abf96f8d1ca49dbb67670683552e2be
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} {#PORT_DESC} Tx Bandwidth'
+              type: DEPENDENT
+              key: 'tx_port_[{#PORT_IDX}]'
+              delay: '0'
+              history: 90d
+              units: bps
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].tx_bytes.first()'
+                - type: CHANGE_PER_SECOND
+                  parameters:
+                    - ''
+                - type: MULTIPLIER
+                  parameters:
+                    - '8'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Traffic
+            - uuid: ec184e89476942d7821aa564291a083e
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} {#PORT_DESC} Up'
+              type: DEPENDENT
+              key: 'up_[{#PORT_IDX}]'
+              delay: '0'
+              history: 90d
+              trends: '0'
+              value_type: CHAR
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].up.first()'
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Traffic
+          trigger_prototypes:
+            - uuid: 27ed20f7d09746c48d95dfaa78c3d40b
+              expression: 'last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)>0 and last(/Unifi Switch Site Elf/up_[{#PORT_IDX}],#1)="true" and last(/Unifi Switch Site Elf/stp_state_[{#PORT_IDX}],#1)="forwarding" and ( avg(/Unifi Switch Site Elf/rx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_AVERAGE_THRESHOLD}/100 or avg(/Unifi Switch Site Elf/tx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_AVERAGE_THRESHOLD}/100 )'
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} above {$UNIFI_PORT_USAGE_AVERAGE_THRESHOLD}%'
+              opdata: 'Port Usage is rx:{ITEM.VALUE4} tx:{ITEM.VALUE5}'
+              priority: AVERAGE
+            - uuid: c1337d8b72414826a5a8582e2eb504e6
+              expression: 'last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)>0 and last(/Unifi Switch Site Elf/up_[{#PORT_IDX}],#1)="true" and last(/Unifi Switch Site Elf/stp_state_[{#PORT_IDX}],#1)="forwarding" and ( avg(/Unifi Switch Site Elf/rx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_INFO_THRESHOLD}/100 or avg(/Unifi Switch Site Elf/tx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_INFO_THRESHOLD}/100 )'
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} above {$UNIFI_PORT_USAGE_INFO_THRESHOLD}%'
+              opdata: 'Port Usage is rx:{ITEM.VALUE4} tx:{ITEM.VALUE5}'
+              priority: INFO
+              dependencies:
+                - name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} above {$UNIFI_PORT_USAGE_WARNING_THRESHOLD}%'
+                  expression: 'last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)>0 and last(/Unifi Switch Site Elf/up_[{#PORT_IDX}],#1)="true" and last(/Unifi Switch Site Elf/stp_state_[{#PORT_IDX}],#1)="forwarding" and (  avg(/Unifi Switch Site Elf/rx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_WARNING_THRESHOLD}/100 or avg(/Unifi Switch Site Elf/tx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_WARNING_THRESHOLD}/100 )'
+            - uuid: f393c4571a7048bda89689aaaf166d62
+              expression: 'last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)>0 and last(/Unifi Switch Site Elf/up_[{#PORT_IDX}],#1)="true" and last(/Unifi Switch Site Elf/stp_state_[{#PORT_IDX}],#1)="forwarding" and (  avg(/Unifi Switch Site Elf/rx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_WARNING_THRESHOLD}/100 or avg(/Unifi Switch Site Elf/tx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_WARNING_THRESHOLD}/100 )'
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} above {$UNIFI_PORT_USAGE_WARNING_THRESHOLD}%'
+              opdata: 'Port Usage is rx:{ITEM.VALUE4} tx:{ITEM.VALUE5}'
+              priority: WARNING
+              dependencies:
+                - name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} above {$UNIFI_PORT_USAGE_AVERAGE_THRESHOLD}%'
+                  expression: 'last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)>0 and last(/Unifi Switch Site Elf/up_[{#PORT_IDX}],#1)="true" and last(/Unifi Switch Site Elf/stp_state_[{#PORT_IDX}],#1)="forwarding" and ( avg(/Unifi Switch Site Elf/rx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_AVERAGE_THRESHOLD}/100 or avg(/Unifi Switch Site Elf/tx_port_[{#PORT_IDX}],{$UNIFI_ALERT_PERIOD})>last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)*{$UNIFI_PORT_USAGE_AVERAGE_THRESHOLD}/100 )'
+            - uuid: 1e2409b9af394d97a65c876f94e0be49
+              expression: 'last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#2)>0 and last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1)>0 and last(/Unifi Switch Site Elf/up_[{#PORT_IDX}],#1)="true" and last(/Unifi Switch Site Elf/stp_state_[{#PORT_IDX}],#1)="forwarding" and (last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#1) <> last(/Unifi Switch Site Elf/connection_speed_[{#PORT_IDX}],#2))'
+              recovery_mode: NONE
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} has changed Connection Speed'
+              opdata: 'Port Usage is rx:{ITEM.VALUE4} tx:{ITEM.VALUE5}'
+              priority: INFO
+              description: 'Might indicate bad wiring, or just a new device with a different interface being connected'
+              manual_close: 'YES'
+          graph_prototypes:
+            - uuid: 145957b3f09f4f78abe1203c7fe19d79
+              name: '{{#PORT_IS_UPLINK}.regsub("true", "Uplink")} {{#PORT_MEDIA}.regsub("SFP", \0)} Port {#PORT_IDX} Port I/O'
+              graph_items:
+                - sortorder: '1'
+                  color: 1A7C11
+                  item:
+                    host: 'Unifi Switch Site Elf'
+                    key: 'rx_port_[{#PORT_IDX}]'
+                - sortorder: '2'
+                  color: F63100
+                  item:
+                    host: 'Unifi Switch Site Elf'
+                    key: 'tx_port_[{#PORT_IDX}]'
+          master_item:
+            key: 'wrapZabbix.sh["inspectController.sh","--json","--portsOfDevice={HOST.CONN}","--site={$SITE}"]'
+          lld_macro_paths:
+            - lld_macro: '{#LOCAL_PORT_NAME}'
+              path: $.local_port_name
+            - lld_macro: '{#PORT_DESC}'
+              path: $.port_desc
+            - lld_macro: '{#PORT_IDX}'
+              path: $.port_idx
+            - lld_macro: '{#PORT_IS_UPLINK}'
+              path: $.is_uplink
+            - lld_macro: '{#PORT_MEDIA}'
+              path: $.media
+          preprocessing:
+            - type: CHECK_JSON_ERROR
+              parameters:
+                - $.mcaDumpError
+              error_handler: CUSTOM_ERROR
+              error_handler_params: mcaDumpError
+            - type: JSONPATH
+              parameters:
+                - $.port_table
+              error_handler: DISCARD_VALUE
+        - uuid: 12eeb66727cf453e8cf28b33c547355d
+          name: 'Temperature Discovery'
+          type: DEPENDENT
+          key: temperature_discovery
+          delay: '0'
+          lifetime: 30d
+          enabled_lifetime_type: DISABLE_NEVER
+          item_prototypes:
+            - uuid: 5dcbe5c6e38d488ab288b47ad8a458d9
+              name: Overheating
+              type: DEPENDENT
+              key: '_[{#OVERHEATING_KEY_NAME}]'
+              delay: '0'
+              history: 90d
+              trends: '0'
+              value_type: CHAR
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - $.overheating
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Power
+            - uuid: 82c97ca371784f9ea6ba215e65692dd8
+              name: Temperature
+              type: DEPENDENT
+              key: '_[{#TEMPERATURE_KEY_NAME}]'
+              delay: '0'
+              history: 90d
+              value_type: FLOAT
+              units: ºC
+              preprocessing:
+                - type: CHECK_JSON_ERROR
+                  parameters:
+                    - $.mcaDumpError
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: mcaDumpError
+                - type: JSONPATH
+                  parameters:
+                    - $.general_temperature
+              master_item:
+                key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-U", "{$UNIFI_VERBOSE_SSH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              tags:
+                - tag: Application
+                  value: Power
+          graph_prototypes:
+            - uuid: 2b5df952121f48ab8b665ab5bb6cd94f
+              name: 'Temperature [{#TEMPERATURE_KEY_NAME}]'
+              graph_items:
+                - color: 1A7C11
+                  calc_fnc: ALL
+                  item:
+                    host: 'Unifi Switch Site Elf'
                     key: '_[{#TEMPERATURE_KEY_NAME}]'
           master_item:
             key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "SWITCH_FEATURE_DISCOVERY", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
@@ -6715,6 +7628,19 @@ zabbix_export:
           item:
             host: 'Unifi Switch'
             key: memory
+    - uuid: 6cbd015d459b499e86c1e595f02072e3
+      name: 'CPU and Memory'
+      graph_items:
+        - sortorder: '1'
+          color: 1A7C11
+          item:
+            host: 'Unifi Switch Site Elf'
+            key: cpu_smooth
+        - sortorder: '2'
+          color: F63100
+          item:
+            host: 'Unifi Switch Site Elf'
+            key: memory
     - uuid: f7f3c8e61e564d0d9f8057f70d9c0072
       name: 'CPU and Memory'
       graph_items:
@@ -6883,6 +7809,19 @@ zabbix_export:
           color: F63100
           item:
             host: 'Unifi Switch'
+            key: total_rx_bandwidth
+    - uuid: 039eef394a0841f394123fda8a621ee7
+      name: 'Total Traffic'
+      graph_items:
+        - sortorder: '1'
+          color: 1A7C11
+          item:
+            host: 'Unifi Switch Site Elf'
+            key: total_rx_bandwidth
+        - sortorder: '2'
+          color: F63100
+          item:
+            host: 'Unifi Switch Site Elf'
             key: total_rx_bandwidth
     - uuid: aa28d9dbd34e4cdfb0e4447dbdb171ef
       name: 'Total WiFi Bandwidth'

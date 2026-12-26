@@ -49,6 +49,7 @@ You should now have the following templates available, and it should be pretty s
 
 	Unifi AP
 	Unifi Switch
+	Unifi Switch (Site Elf)
 	Unifi USG
 	Unifi UDMP
 	UBNT AirMax
@@ -74,6 +75,28 @@ For example a Switch should have 2 templates assigned to it:  Unifi SSH Host and
 • <b>Unifi SSH High Priority Host</b> is a variant of the first template with higher alert levels that can be used instead; don't assign both to the same device
 
 • <b>Unifi Wifi Site</b> is meant to aggregate WiFi traffic across your wifi networks for a Unifi site.  Just assign it to one of the APs that can see all the networks in question and assign the {$AP_GROUP} macro for that host to the name of a zabbix host group that contains all the APs for that site.
+
+## Unifi Switch or Unifi Switch (Site Elf)
+
+There are 2 templates for switches.  Assign only one of them to a given switch.  They only differ in how they discover the ports of the switch, and their names:
+
+• <b>Unifi Switch</b> is the one to use in most cases.  It gets the port names from the switch itself, and only needs the scripts from this project, and expect
+
+• <b>Unifi Switch (Site Elf)</b> gets the port names from the Unifi controller, so there is no SSH access to the switch for that part, and the names of the ports of Flex switches are found as well.  It relies on siteElf, a separate set of scripts which is not publicly available at the moment.  Everything else still uses mca-dump-short.sh
+
+For <b>Unifi Switch (Site Elf)</b>, on the Zabbix server, and on each proxy that monitors switches:
+
+1/ Install siteElf, with your sites and controllers in its deviceDefinitions.yml, and the credentials of a local user of each controller in ~/.ssh/controllerPw.txt, for the zabbix user
+
+2/ Link wrapZabbix.sh in Zabbix's external script directory, and set SITE_ELF_DIR to the directory where siteElf is installed in the environment of the Zabbix server or proxy
+
+3/ Set the {$SITE} macro for each switch, see [Macros](#macros) below
+
+4/ Check that it works with:
+
+	sudo -u zabbix SITE_ELF_DIR=<siteElfDirectory> /usr/lib/zabbix/externalscripts/wrapZabbix.sh inspectController.sh --json --portsOfDevice=<theSwitchIP> --site=<yourSite>
+
+You should get a JSON array with one switch and its ports.  An empty array means that the controller does not know a switch with that IP: the interface of the host in Zabbix has to use the IP of the switch, not a DNS name.
 
 ## Setup SSH from your Zabbix server to your Unifi devices via public/private keypair
 
@@ -148,7 +171,7 @@ in my case I have:
 
 If some of your unifi devices are monitored through a proxy you will need to:
 
-1/ Install jq/expect and mca-dump-short on the proxy host as well, as detailed in the first 2 steps above
+1/ Install jq/expect and mca-dump-short on the proxy host as well, as detailed in the first 2 steps above.  The same goes for siteElf if you use the [Unifi Switch (Site Elf)](#unifi-switch-or-unifi-switch-site-elf) template
 2/ make sure the proxy host can get to the devices it monitors via SSH as explained above
 
 ## Running the Zabbix server in a container
@@ -182,7 +205,7 @@ to create the public/private key pair.  Similarly to explicitly check the contai
 
 ## Macros
 
-In Zabbix, in Administration > General > Macros, you will need to set a value for __*all*__ the following macros:
+In Zabbix, in Administration > General > Macros, you will need to set a value for __*all*__ the following macros, except where noted:
 
 ### {$UNIFI_USER}
 The username that will let the zabbix server (or proxy) log in to your unifi devices via SSH
@@ -192,6 +215,9 @@ The full path where to find the public private key pair to be able to SSH into y
 
 ### {$UNIFI_SSH_PORT}
 Set this macro on each host, in case you are using a non standard port for SSH (!=22)
+
+### {$SITE}
+Only for the Unifi Switch (Site Elf) template: the name of the site of the switch in siteElf.  This one is not global if you have several sites: set it on each switch, or in a small template per site that only has this macro, linked to all the switches of that site
 
 ### {$UNIFI_PRIV_KEY}
 The file name for your private key in SSHKeyLocation.  For me this is set to zb_id_rsa
