@@ -2489,7 +2489,7 @@ zabbix_export:
           history: '0'
           trends: '0'
           value_type: CHAR
-          params: '/sbin/ifconfig | grep -A5 {HOST.IP}'
+          params: 'ip=$(getent ahostsv4 {HOST.CONN} 2>/dev/null | awk ''!/^127\./ { print $1; exit }''); [ -n "$ip" ] || ip={HOST.CONN}; /sbin/ifconfig | grep -A5 "$ip"'
           authtype: PUBLIC_KEY
           username: '{$UNIFI_USER}'
           publickey: '{$UNIFI_PUB_KEY}'
@@ -2741,7 +2741,7 @@ zabbix_export:
           history: 2h
           trends: '0'
           value_type: CHAR
-          params: '/sbin/ifconfig | grep -B1 -A5 {HOST.IP}'
+          params: 'ip=$(getent ahostsv4 {HOST.CONN} 2>/dev/null | awk ''!/^127\./ { print $1; exit }''); [ -n "$ip" ] || ip={HOST.CONN}; /sbin/ifconfig | grep -B1 -A5 "$ip"'
           authtype: PUBLIC_KEY
           username: '{$UNIFI_USER}'
           publickey: '{$UNIFI_PUB_KEY}'
@@ -2754,7 +2754,7 @@ zabbix_export:
               parameters:
                 - '..*'
               error_handler: CUSTOM_ERROR
-              error_handler_params: 'Could not find main interface.  maybe {HOST.IP} is not set'
+              error_handler_params: 'Could not find main interface.  Is ifconfig installed, and does {HOST.CONN} resolve to the address of an interface?'
           tags:
             - tag: Application
               value: Network
