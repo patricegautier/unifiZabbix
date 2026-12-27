@@ -7037,6 +7037,7 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.temperatures[ ?(@.name == ''{#TEMP_NAME}'' ) ].value.first()'
+                  error_handler: DISCARD_VALUE
                 - type: JAVASCRIPT
                   parameters:
                     - 'var t = Number(value); return t > 1000 ? t / 1000 : t;'
