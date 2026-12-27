@@ -48,12 +48,14 @@ function runWithTimeout () {
 
 
 # usage: jsonWithReason <errorKey> <reason>
+# The reason is the value of errorKey, as this is what the "Check for error in JSON" preprocessing of Zabbix shows
 function jsonWithReason() {
 	local key=$1
 	# Quotes and backslashes are dropped and control characters become spaces, so that the JSON is always valid
 	local reason; reason=$(printf '%s' "$2" | tr -d "\"'\\\\" | tr '[:cntrl:]' ' ')
+	if [[ -z "${reason// /}" ]]; then reason="unknown error"; fi	# an empty value is not an error for Zabbix
 	local t; t=$(date +"%T")
-	echo '{ "at":"'"${t}"'", "r":"'"${reason}"'", "device":"'"${TARGET_DEVICE:-}"'", "'"${key}"'":"Error" }'
+	echo '{ "at":"'"${t}"'", "r":"'"${reason}"'", "device":"'"${TARGET_DEVICE:-}"'", "'"${key}"'":"'"${reason}"'" }'
 }
 
 function errorJsonWithReason() 				{ jsonWithReason mcaDumpError "$1"; }

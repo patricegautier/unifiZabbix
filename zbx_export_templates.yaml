@@ -834,8 +834,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.[''system-stats''].cpu'
@@ -863,8 +861,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.hostname
@@ -977,13 +973,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpTimeout
@@ -1018,8 +1010,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.sys_stats.mem_total
@@ -1045,8 +1035,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.sys_stats.mem_used
@@ -1072,8 +1060,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.satisfaction
@@ -1213,8 +1199,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.vap_table[?(@.radio == ''{#RADIO_NAME}'')].channel.first()'
@@ -1280,8 +1264,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.radio_table[?(@.radio == ''{#RADIO_NAME}'')].athstats.cu_self_rx.first()'
@@ -1301,8 +1283,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.radio_table[?(@.radio == ''{#RADIO_NAME}'')].athstats.cu_total.first()'
@@ -1344,8 +1324,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.radio_table[?(@.radio == ''{#RADIO_NAME}'')].athstats.cu_self_tx.first()'
@@ -1370,8 +1348,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.vap_table[?(@.radio == ''{#RADIO_NAME}'')].tx_retries.first()'
@@ -2886,8 +2862,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.[''system-stats''].cpu'
@@ -3013,8 +2987,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.mac
@@ -3035,13 +3007,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpTimeout
@@ -3061,13 +3029,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
           tags:
             - tag: Application
               value: Power
@@ -3084,13 +3048,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
           tags:
             - tag: Application
               value: Power
@@ -3126,8 +3086,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.sys_stats.mem_total
@@ -3147,8 +3105,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.sys_stats.mem_used
@@ -3170,8 +3126,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.model_display
@@ -3191,8 +3145,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.port_table[*].rx_bytes.sum()'
@@ -3218,8 +3170,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.port_table[*].tx_bytes.sum()'
@@ -3284,8 +3234,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - $.fan_level
@@ -3312,8 +3260,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$[?(@.has_fan=="true")]'
@@ -3338,8 +3284,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - $.total_max_power
@@ -3382,8 +3326,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[*].poe_power.sum()'
@@ -3411,8 +3353,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$[?(@.power=="true")]'
@@ -3438,8 +3378,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table.[ ?(@.port_idx==''{#PORT_IDX}'') ].poe_power.first()'
@@ -3466,8 +3404,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.port_table[?(@.poe_power>=0)]'
@@ -3492,8 +3428,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].speed.first()'
@@ -3517,8 +3451,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].is_uplink.first()'
@@ -3538,8 +3470,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].rx_bytes.first()'
@@ -3566,8 +3496,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].stp_state.first()'
@@ -3587,8 +3515,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].tx_bytes.first()'
@@ -3615,8 +3541,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].up.first()'
@@ -3686,8 +3610,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.port_table
@@ -3712,8 +3634,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - $.overheating
@@ -3734,8 +3654,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - $.general_temperature
@@ -3764,8 +3682,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$[?(@.has_temperature=="true")]'
@@ -3799,8 +3715,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.[''system-stats''].cpu'
@@ -3926,8 +3840,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.mac
@@ -3948,13 +3860,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpTimeout
@@ -4002,13 +3910,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
           tags:
             - tag: Application
               value: Power
@@ -4044,8 +3948,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.sys_stats.mem_total
@@ -4065,8 +3967,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.sys_stats.mem_used
@@ -4088,8 +3988,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.model_display
@@ -4109,8 +4007,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.port_table[*].rx_bytes.sum()'
@@ -4136,8 +4032,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.port_table[*].tx_bytes.sum()'
@@ -4202,8 +4096,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - $.fan_level
@@ -4230,8 +4122,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$[?(@.has_fan=="true")]'
@@ -4256,8 +4146,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - $.total_max_power
@@ -4300,8 +4188,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[*].poe_power.sum()'
@@ -4329,8 +4215,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$[?(@.power=="true")]'
@@ -4356,8 +4240,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table.[ ?(@.port_idx==''{#PORT_IDX}'') ].poe_power.first()'
@@ -4384,8 +4266,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.port_table[?(@.poe_power>=0)]'
@@ -4410,8 +4290,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].speed.first()'
@@ -4435,8 +4313,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].is_uplink.first()'
@@ -4456,8 +4332,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].rx_bytes.first()'
@@ -4484,8 +4358,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].stp_state.first()'
@@ -4505,8 +4377,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].tx_bytes.first()'
@@ -4533,8 +4403,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].up.first()'
@@ -4604,8 +4472,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.port_table
@@ -4630,8 +4496,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - $.overheating
@@ -4652,8 +4516,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - $.general_temperature
@@ -4682,8 +4544,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$[?(@.has_temperature=="true")]'
@@ -4872,13 +4732,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: '$. mcaDumpValidationError.reason'
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpTimeout
@@ -4898,13 +4754,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
           tags:
             - tag: Application
               value: Host
@@ -5303,8 +5155,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.network_table[ ?(@.address == ''{#NETWORK_ADDRESS}'' ) ].stats.rx_bytes.first()'
@@ -5330,8 +5180,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.network_table[ ?(@.address == ''{#NETWORK_ADDRESS}'' ) ].stats.tx_bytes.first()'
@@ -5473,8 +5321,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].speed.first()'
@@ -5498,8 +5344,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].is_uplink.first()'
@@ -5519,8 +5363,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].rx_bytes.first()'
@@ -5551,8 +5393,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].tx_bytes.first()'
@@ -5584,8 +5424,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].up.first()'
@@ -5744,8 +5582,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - '$.[''system-stats''].cpu'
@@ -5773,8 +5609,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.hostname
@@ -5880,13 +5714,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
           tags:
             - tag: Application
               value: Host
@@ -5902,13 +5732,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpTimeout
@@ -5946,8 +5772,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.sys_stats.mem_total
@@ -5973,8 +5797,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.sys_stats.mem_used
@@ -5996,8 +5818,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: mcaDumpError
             - type: JSONPATH
               parameters:
                 - $.model_display
@@ -6132,8 +5952,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.reason
             - type: JSONPATH
               parameters:
                 - '$.if_table[?(@.up == "true" && @.name != "" && @.latency > 0 )]'
@@ -6256,8 +6074,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.reason
             - type: JSONPATH
               parameters:
                 - '$.if_table[?(@.up == "true" && @.name != "" )]'
@@ -6280,8 +6096,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.network_table[ ?(@.address == ''{#NETWORK_ADDRESS}'' ) ].stats.rx_bytes.first()'
@@ -6307,8 +6121,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.network_table[ ?(@.address == ''{#NETWORK_ADDRESS}'' ) ].stats.tx_bytes.first()'
@@ -6348,8 +6160,6 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.reason
             - type: JSONPATH
               parameters:
                 - '$.network_table[ ?(@.up == "true" && @.address != "" && @.name != "" && @.name != "vti64" && "@.host_table.length()" > 0)]'
@@ -6517,13 +6327,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: '$. mcaDumpValidationError.reason'
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpTimeout
@@ -6874,8 +6680,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.network_table[ ?(@.address == ''{#NETWORK_ADDRESS}'' ) ].stats.rx_bytes.first()'
@@ -6901,8 +6705,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.network_table[ ?(@.address == ''{#NETWORK_ADDRESS}'' ) ].stats.tx_bytes.first()'
@@ -7044,8 +6846,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].speed.first()'
@@ -7069,8 +6869,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].is_uplink.first()'
@@ -7090,8 +6888,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].rx_bytes.first()'
@@ -7122,8 +6918,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].tx_bytes.first()'
@@ -7155,8 +6949,6 @@ zabbix_export:
                 - type: CHECK_JSON_ERROR
                   parameters:
                     - $.mcaDumpError
-                  error_handler: CUSTOM_ERROR
-                  error_handler_params: mcaDumpError
                 - type: JSONPATH
                   parameters:
                     - '$.port_table[ ?(@.port_idx==''{#PORT_IDX}'')].up.first()'
@@ -7324,13 +7116,9 @@ zabbix_export:
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpValidationError
-              error_handler: CUSTOM_ERROR
-              error_handler_params: $.mcaDumpValidationError.reason
             - type: CHECK_JSON_ERROR
               parameters:
                 - $.mcaDumpTimeout
