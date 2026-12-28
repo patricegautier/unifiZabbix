@@ -471,9 +471,22 @@ function statsFromControllerInto() {
 	local allowed=$(( $(remainingTime) / 2 ))
 	if (( allowed > CONTROLLER_TIMEOUT )); then allowed=$CONTROLLER_TIMEOUT; fi
 	if (( allowed < 1 )); then allowed=1; fi
-	_stats=$(SE_BATCH_MODE=1 timeout --kill-after=1 "$allowed" "${SITE_ELF_DIR:-${HOME}/bin}/unifiDeviceStats.sh" \
-				--site="${CONTROLLER_SITE}" --device="${TARGET_DEVICE}" 2> "$errors")
+	local statsFile="${TMP_DIR}/controllerStats" groupFile="${TMP_DIR}/controllerGroup" group=
+	# the pid is that of timeout, and of the process group that it creates
+	# to a file, as $() would also wait for the processes that are left behind
+	#shellcheck disable=SC2016
+	{ SE_BATCH_MODE=1 bash -c 'echo "$$" > "$1"; shift; exec timeout "$@"' _ "$groupFile" \
+			--kill-after=1 "$allowed" "${SITE_ELF_DIR:-${HOME}/bin}/unifiDeviceStats.sh" \
+			--site="${CONTROLLER_SITE}" --device="${TARGET_DEVICE}" > "$statsFile" 2> "$errors"; } 2>/dev/null	# without the 'Killed' message of bash
 	code=$?
+	if (( code )); then
+		# the timeout of uutils (Ubuntu 26.04) only kills the command: a process that it leaves behind could keep the lock of the site forever
+		group=$(cat "$groupFile" 2>/dev/null)
+		if [[ "$group" =~ ^[1-9][0-9]+$ ]]; then kill -KILL -- "-$group" 2>/dev/null; fi
+	else
+		_stats=$(cat "$statsFile")
+	fi
+	rm -f "$statsFile"
 	if (( code )) || [[ -z "$_stats" ]]; then
 		_stats=
 		CONTROLLER_SITE=	# do not ask again if we retry
