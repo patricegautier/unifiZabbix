@@ -7045,6 +7045,8 @@ zabbix_export:
                 - type: JAVASCRIPT
                   parameters:
                     - 'var t = Number(value); return t > 1000 ? t / 1000 : t;'
+                  error_handler: CUSTOM_ERROR
+                  error_handler_params: 'Incorrect Temperature'
                 - type: IN_RANGE
                   parameters:
                     - '0'
