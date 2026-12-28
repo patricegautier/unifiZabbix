@@ -7235,11 +7235,11 @@ zabbix_export:
               parameters:
                 - $.vap_table
       macros:
-        - macro: '{$UNIFI_CONTROLLER_SITE}'
-          description: 'siteElf site whose controller provides the statistics, with one query for all its devices. SSH is used when it is empty, or when the controller does not have them'
         - macro: '{$AP_GROUP}'
           value: 'Override me!'
           description: 'The name of the group containing the site MAPs'
+        - macro: '{$UNIFI_CONTROLLER_SITE}'
+          description: 'siteElf site whose controller provides the statistics, with one query for all its devices. SSH is used when it is empty, or when the controller does not have them'
     - uuid: 072f39c9bbcd485ea94a6761aa8e5a5d
       template: 'Unsupported Item'
       name: 'Unsupported Item'
