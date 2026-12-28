@@ -167,6 +167,16 @@ in my case I have:
 	
 	SSHKeyLocation=/home/pi/.ssh/zabbix
 
+## Getting the statistics from the Unifi controller
+
+By default, there is one SSH connection to each switch and access point for each check.  If you use siteElf, the <b>Unifi AP</b>, <b>Unifi Switch (Site Elf)</b> and <b>Unifi WiFi Site</b> templates can get the same statistics from the Unifi controller instead, with one query for all the devices of a site.
+
+Set the {$UNIFI_CONTROLLER_SITE} macro of a host to the name of its site in siteElf to turn this on, and remove it to go back to SSH.  If the controller does not answer, or has not heard from the device recently, the check connects to the device with SSH as usual, so keep SSH set up.
+
+- the statistics can be up to a minute old, which makes the bandwidth of a single check less precise.  Averages are not affected
+- the controller does not have the traffic of the wireless uplinks between access points (vwire networks)
+- gateways always use SSH, as the controller does not have all of their statistics
+
 ## Zabbix Proxies
 
 If some of your unifi devices are monitored through a proxy you will need to:

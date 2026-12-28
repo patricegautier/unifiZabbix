@@ -455,6 +455,33 @@ function invokeUpToNTimesWithDelay() {
 	return $returnCode
 }
 
+declare CONTROLLER_TIMEOUT=7 # seconds, so that there is time left to connect to the device
+# usage: statsFromControllerInto <resultVar> <deviceType>
+# With -c, asks siteElf for the statistics that the controller has, in the format of mca-dump, which avoids connecting to the device.
+# Fails if they are not available, for any reason: we then connect to the device
+function statsFromControllerInto() {
+	local -n _stats=$1; _stats=
+	local deviceType=$2
+	if [[ -z "${CONTROLLER_SITE}" ]]; then return 1; fi
+	case "$deviceType" in
+		AP | SWITCH | SWITCH_DISCOVERY | SWITCH_FEATURE_DISCOVERY) ;;
+		*) return 1 ;;	# the controller does not have all the statistics of the gateways
+	esac
+	local errors="${TMP_DIR}/controllerErrors" code=0
+	local allowed=$(( $(remainingTime) / 2 ))
+	if (( allowed > CONTROLLER_TIMEOUT )); then allowed=$CONTROLLER_TIMEOUT; fi
+	if (( allowed < 1 )); then allowed=1; fi
+	_stats=$(SE_BATCH_MODE=1 timeout --kill-after=1 "$allowed" "${SITE_ELF_DIR:-${HOME}/bin}/unifiDeviceStats.sh" \
+				--site="${CONTROLLER_SITE}" --device="${TARGET_DEVICE}" 2> "$errors")
+	code=$?
+	if (( code )) || [[ -z "$_stats" ]]; then
+		_stats=
+		CONTROLLER_SITE=	# do not ask again if we retry
+		echoErr "no statistics from the controller, connecting to the device instead (status $code): $(head -c 500 "$errors" 2>/dev/null)"
+		return 1
+	fi
+}
+
 function invokeMcaDump() {
 	local deviceType=$1
 	local jqProgram=$2
@@ -492,11 +519,15 @@ function invokeMcaDump() {
 	esac
 	
 	local errorFile; errorFile=$(mktemp "${TMP_DIR}/ssh-XXXXXX")
-	#shellcheck disable=SC2086
-	output=$(timeout --signal=HUP --kill-after=5 "$(remainingTime)"\
-		 ${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}"\
-		 ${delay:+sleep ${delay}\;} mca-dump 2> "${errorFile}")
-	exitCode=$?
+	if statsFromControllerInto output "$deviceType"; then
+		: > "${errorFile}"
+	else
+		#shellcheck disable=SC2086
+		output=$(timeout --signal=HUP --kill-after=5 "$(remainingTime)"\
+			 ${SSHPASS_OPTIONS} ssh ${SSH_PORT} ${VERBOSE_SSH} ${HE_RSA_SSH_KEY_OPTIONS} ${BATCH_MODE} -o LogLevel=Error -o ConnectTimeout=${SSH_CONNECT_TIMEOUT} -o StrictHostKeyChecking=accept-new ${PRIVKEY_OPTION} "${USER}@${TARGET_DEVICE}"\
+			 ${delay:+sleep ${delay}\;} mca-dump 2> "${errorFile}")
+		exitCode=$?
+	fi
 	local sshErrors; sshErrors=$(cat "${errorFile}")
 	rm -f "${errorFile}"
 	if [[ -n "${VERBOSE}${VERBOSE_SSH}" && -n "${sshErrors}" ]]; then echoErr "${sshErrors}"; fi
@@ -597,6 +628,7 @@ function usage() {
 	  -O echoes debug and timing info to /tmp/mcaDumpShort.log; errors are always echoed to /tmp/mcaDumpShort.err
 	  -V <jqExpression> Provide a JQ expression that must return a non empty output to validate the results. A json error is returned otherwise
 	  -b run SSH in batch mode (do not ask for passwords)
+	  -c <site> get the statistics of switches and access points from the controller of that siteElf site, and only connect to the device if that fails
 	EOF
 	exit 1
 }
@@ -635,8 +667,9 @@ declare ECHO_OUTPUT=
 declare VERBOSE=
 declare FULL_ARGS="$0 $*"
 declare BATCH_MODE=
+declare CONTROLLER_SITE=
 
-while getopts 'i:u:t:hd:vp:wm:o:OV:U:P:ebx' OPT
+while getopts 'i:u:t:hd:vp:wm:o:OV:U:P:c:ebx' OPT
 do
   case $OPT in
     i) 	# the macro is legitimately not set when using a password file
@@ -647,6 +680,7 @@ do
     t) 	DEVICE_TYPE=${OPTARG} ;;
     d) 	TARGET_DEVICE=${OPTARG} ;;
     P) 	TARGET_DEVICE_PORT=${OPTARG} ;;
+    c) 	if ! isUnresolvedMacro "${OPTARG}" UNIFI_CONTROLLER_SITE; then CONTROLLER_SITE=${OPTARG}; fi ;;
     v) 	export VERBOSE=true ;;
     p) 	PASSWORD_FILE_PATH=${OPTARG} ;;
     w) 	VERBOSE_PORT_DISCOVERY=true ;;
