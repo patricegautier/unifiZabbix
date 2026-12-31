@@ -287,6 +287,10 @@ You can customize this for 2G/5G with {$UNIFI_CHANNEL_INTERFERENCE_INFO_THRESHOL
 The percentages above which to issue and info/average event for Channel usage.  I have this set to 30 and 50 respectively
 You can customize this for 2G/5G with {$UNIFI_CHANNEL_USAGE_INFO_THRESHOLD:"ng"} or {$UNIFI_USAGE_INTERFERENCE_INFO_THRESHOLD:"na"} values
 
+### {$UNIFI_WAN_LATENCY_WARNING_THRESHOLD}
+The median latency of a WAN interface over 30 minutes, in ms, above which to issue a warning.  The gateway templates set it to 40, so there is no need to create this one.
+Set it on a host to change it there, or for a single interface with {$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"eth8"}, for a satellite or cellular link for example
+
 ### {$UNIFI_PORT_USAGE_INFO_THRESHOLD}
 ### {$UNIFI_PORT_USAGE_WARNING_THRESHOLD}
 ### {$UNIFI_PORT_USAGE_AVERAGE_THRESHOLD}

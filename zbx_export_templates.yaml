@@ -4960,6 +4960,16 @@ zabbix_export:
                   error_handler_params: 'Incorrect Latency'
               master_item:
                 key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "root", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "UDMP", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              trigger_prototypes:
+                - uuid: 0cf2fd9d81674090a575e03b9dcae414
+                  expression: 'percentile(/Unifi UDMP/latency[{#INTERFACE_NAME}],30m,50)>{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'percentile(/Unifi UDMP/latency[{#INTERFACE_NAME}],30m,50)<0.75*{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"}'
+                  name: '{HOST.NAME} {#INTERFACE_NAME} WAN latency is > {$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"} ms'
+                  opdata: 'Latency is {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'The median over 30 minutes, so that short spikes do not alert. It ends when the median is 25% below the threshold'
+                  manual_close: 'YES'
           master_item:
             key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "root", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "UDMP", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
           lld_macro_paths:
@@ -5563,6 +5573,9 @@ zabbix_export:
         - macro: '{$UNIFI_USER}'
           value: root
           description: 'AP Zabbix SSH Username - UDMP only supports root'
+        - macro: '{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD}'
+          value: '40'
+          description: 'Median latency of a WAN interface over 30 minutes, in ms, above which to issue a warning'
     - uuid: f15020131b5c4b7b96100df9faedce9c
       template: 'Unifi USG'
       name: 'Unifi USG'
@@ -5947,6 +5960,16 @@ zabbix_export:
                   error_handler: DISCARD_VALUE
               master_item:
                 key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "USG", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}","-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              trigger_prototypes:
+                - uuid: f0252c67f8c44535a3ba487939f68291
+                  expression: 'percentile(/Unifi USG/latency[{#INTERFACE_NAME}],30m,50)>{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'percentile(/Unifi USG/latency[{#INTERFACE_NAME}],30m,50)<0.75*{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"}'
+                  name: '{HOST.NAME} {#INTERFACE_NAME} WAN latency is > {$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"} ms'
+                  opdata: 'Latency is {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'The median over 30 minutes, so that short spikes do not alert. It ends when the median is 25% below the threshold'
+                  manual_close: 'YES'
           master_item:
             key: 'mca-dump-short.sh[ "-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "USG", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
           lld_macro_paths:
@@ -6167,6 +6190,10 @@ zabbix_export:
             - type: JSONPATH
               parameters:
                 - '$.network_table[ ?(@.up == "true" && @.address != "" && @.name != "" && @.name != "vti64" && "@.host_table.length()" > 0)]'
+      macros:
+        - macro: '{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD}'
+          value: '40'
+          description: 'Median latency of a WAN interface over 30 minutes, in ms, above which to issue a warning'
     - uuid: f499c9c160d540769242513bc328a82c
       template: 'Unifi USG Lite'
       name: 'Unifi USG Lite'
@@ -6527,6 +6554,16 @@ zabbix_export:
                   error_handler_params: 'Incorrect Latency'
               master_item:
                 key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "USG-LITE", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
+              trigger_prototypes:
+                - uuid: 1227e4bcfe624d5989f627598157f44e
+                  expression: 'percentile(/Unifi USG Lite/latency[{#INTERFACE_NAME}],30m,50)>{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"}'
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: 'percentile(/Unifi USG Lite/latency[{#INTERFACE_NAME}],30m,50)<0.75*{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"}'
+                  name: '{HOST.NAME} {#INTERFACE_NAME} WAN latency is > {$UNIFI_WAN_LATENCY_WARNING_THRESHOLD:"{#INTERFACE_NAME}"} ms'
+                  opdata: 'Latency is {ITEM.LASTVALUE1}'
+                  priority: WARNING
+                  description: 'The median over 30 minutes, so that short spikes do not alert. It ends when the median is 25% below the threshold'
+                  manual_close: 'YES'
           master_item:
             key: 'mca-dump-short.sh["-d","{HOST.CONN}", "-u", "{$UNIFI_USER}", "-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-t", "USG-LITE", "-p", "{$UNIFI_SSHPASS_PASSWORD_PATH}", "-o", "{$UNIFI_CHECK_TIMEOUT}","-b"]'
           lld_macro_paths:
@@ -7091,6 +7128,9 @@ zabbix_export:
           value: '75'
         - macro: '{$UNIFI_UDMP_LOAD_AVERAGE_HIGH}'
           value: '8'
+        - macro: '{$UNIFI_WAN_LATENCY_WARNING_THRESHOLD}'
+          value: '40'
+          description: 'Median latency of a WAN interface over 30 minutes, in ms, above which to issue a warning'
     - uuid: c706ce3839514b87885842955e0865bf
       template: 'Unifi WiFi Site'
       name: 'Unifi WiFi Site'
