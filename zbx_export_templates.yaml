@@ -2110,6 +2110,77 @@ zabbix_export:
       groups:
         - name: 'Unifi Zabbix Export'
       items:
+        - uuid: 17cb8861583e44d39270cf5777b5a892
+          name: 'CPU and memory counters'
+          type: EXTERNAL
+          key: 'ssh-run.sh["-r","-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-u","{$UNIFI_USER}","-d","{HOST.CONN}","grep -hE ''^(cpu|MemTotal|MemFree|MemAvailable|Buffers|Cached)'' /proc/stat /proc/meminfo"]'
+          delay: '{$UNIFI_CHECK_FREQUENCY}'
+          history: 2d
+          trends: '0'
+          value_type: TEXT
+          description: 'The CPU and memory counters of Linux. The CPU and Memory Utilization items are calculated from these'
+          tags:
+            - tag: Application
+              value: Performance
+        - uuid: 372fa3c35042449aacded699cd2e6c9e
+          name: 'CPU Utilization'
+          type: DEPENDENT
+          key: 'cpu'
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          units: '%'
+          description: 'Average over all the processors since the previous check. Includes the time waiting for disks'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                    // the busy time (all but idle) in percent x seconds, averaged over the processors: its change per second is the CPU utilization.
+                    // 100 - idle would read too high, the kernel does not count all the idle time
+                    var total = value.match(/^cpu +(\d+) +(\d+) +(\d+) +\d+ +(\d+) +(\d+) +(\d+) +(\d+)/m), cpus = value.match(/^cpu\d/mg);
+                    if (!total || !cpus) throw 'No CPU counters';
+                    var busy = 0;
+                    for (var i = 1; i < total.length; i++) busy += Number(total[i]);
+                    return busy / cpus.length;
+            - type: CHANGE_PER_SECOND
+              parameters:
+                - ''
+            - type: JAVASCRIPT
+              parameters:
+                - 'return Math.round(Math.min(100, value) * 10) / 10'
+          master_item:
+            key: 'ssh-run.sh["-r","-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-u","{$UNIFI_USER}","-d","{HOST.CONN}","grep -hE ''^(cpu|MemTotal|MemFree|MemAvailable|Buffers|Cached)'' /proc/stat /proc/meminfo"]'
+          tags:
+            - tag: Application
+              value: Host
+            - tag: Application
+              value: Performance
+        - uuid: 7eb13456baf7490288f457fcc393e88e
+          name: 'Memory Utilization'
+          type: DEPENDENT
+          key: 'memory'
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          units: '%'
+          description: 'The memory that is not available to programs. The disk cache counts as available'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                    // kernels before 3.14, like the ones of the AirMax devices, do not have MemAvailable
+                    function kB(name) { var m = value.match(new RegExp('^' + name + ': +(\\d+)', 'm')); return m ? Number(m[1]) : null; }
+                    var total = kB('MemTotal'), available = kB('MemAvailable');
+                    if (!total) throw 'No memory counters';
+                    if (available === null) available = kB('MemFree') + kB('Buffers') + kB('Cached');
+                    return Math.round(1000 * (total - available) / total) / 10;
+          master_item:
+            key: 'ssh-run.sh["-r","-i", "{$UNIFI_SSH_PRIV_KEY_PATH}", "-u","{$UNIFI_USER}","-d","{HOST.CONN}","grep -hE ''^(cpu|MemTotal|MemFree|MemAvailable|Buffers|Cached)'' /proc/stat /proc/meminfo"]'
+          tags:
+            - tag: Application
+              value: Host
+            - tag: Application
+              value: Performance
         - uuid: feab3f0568884c0baf0d6376dcf42eeb
           name: ping
           type: SIMPLE
@@ -2345,6 +2416,81 @@ zabbix_export:
       groups:
         - name: 'Unifi Zabbix Export'
       items:
+        - uuid: c5a9e26234e24940b3941a59a977a576
+          name: 'CPU and memory counters'
+          type: SSH
+          key: 'ssh.run[cpuMemory]'
+          history: 2d
+          trends: '0'
+          value_type: TEXT
+          params: 'grep -hE ''^(cpu|MemTotal|MemFree|MemAvailable|Buffers|Cached)'' /proc/stat /proc/meminfo'
+          authtype: PUBLIC_KEY
+          username: '{$UNIFI_USER}'
+          publickey: '{$UNIFI_PUB_KEY}'
+          privatekey: '{$UNIFI_PRIV_KEY}'
+          description: 'The CPU and memory counters of Linux. The CPU and Memory Utilization items are calculated from these'
+          tags:
+            - tag: Application
+              value: Performance
+        - uuid: 6aee83ed328a477c9e47780dd334a7c7
+          name: 'CPU Utilization'
+          type: DEPENDENT
+          key: 'cpu'
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          units: '%'
+          description: 'Average over all the processors since the previous check. Includes the time waiting for disks'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                    // the busy time (all but idle) in percent x seconds, averaged over the processors: its change per second is the CPU utilization.
+                    // 100 - idle would read too high, the kernel does not count all the idle time
+                    var total = value.match(/^cpu +(\d+) +(\d+) +(\d+) +\d+ +(\d+) +(\d+) +(\d+) +(\d+)/m), cpus = value.match(/^cpu\d/mg);
+                    if (!total || !cpus) throw 'No CPU counters';
+                    var busy = 0;
+                    for (var i = 1; i < total.length; i++) busy += Number(total[i]);
+                    return busy / cpus.length;
+            - type: CHANGE_PER_SECOND
+              parameters:
+                - ''
+            - type: JAVASCRIPT
+              parameters:
+                - 'return Math.round(Math.min(100, value) * 10) / 10'
+          master_item:
+            key: 'ssh.run[cpuMemory]'
+          tags:
+            - tag: Application
+              value: Host
+            - tag: Application
+              value: Performance
+        - uuid: 292f04a9b9604e93bc23981c2989f0e1
+          name: 'Memory Utilization'
+          type: DEPENDENT
+          key: 'memory'
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          units: '%'
+          description: 'The memory that is not available to programs. The disk cache counts as available'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                    // kernels before 3.14, like the ones of the AirMax devices, do not have MemAvailable
+                    function kB(name) { var m = value.match(new RegExp('^' + name + ': +(\\d+)', 'm')); return m ? Number(m[1]) : null; }
+                    var total = kB('MemTotal'), available = kB('MemAvailable');
+                    if (!total) throw 'No memory counters';
+                    if (available === null) available = kB('MemFree') + kB('Buffers') + kB('Cached');
+                    return Math.round(1000 * (total - available) / total) / 10;
+          master_item:
+            key: 'ssh.run[cpuMemory]'
+          tags:
+            - tag: Application
+              value: Host
+            - tag: Application
+              value: Performance
         - uuid: fa8381770b744e4b9a717ceef7c569aa
           name: ping
           type: SIMPLE
@@ -2595,6 +2741,82 @@ zabbix_export:
       groups:
         - name: 'Unifi Zabbix Export'
       items:
+        - uuid: e492b195d3dc47abb5f42d7df366dc29
+          name: 'CPU and memory counters'
+          type: SSH
+          key: 'ssh.run[cpuMemory]'
+          delay: '{$UNIFI_CHECK_FREQUENCY}'
+          history: 2d
+          trends: '0'
+          value_type: TEXT
+          params: 'grep -hE ''^(cpu|MemTotal|MemFree|MemAvailable|Buffers|Cached)'' /proc/stat /proc/meminfo'
+          authtype: PUBLIC_KEY
+          username: '{$UNIFI_USER}'
+          publickey: '{$UNIFI_PUB_KEY}'
+          privatekey: '{$UNIFI_PRIV_KEY}'
+          description: 'The CPU and memory counters of Linux. The CPU and Memory Utilization items are calculated from these'
+          tags:
+            - tag: Application
+              value: Performance
+        - uuid: 9f128c36a74d49a4805e2d7760452d56
+          name: 'CPU Utilization'
+          type: DEPENDENT
+          key: 'cpu'
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          units: '%'
+          description: 'Average over all the processors since the previous check. Includes the time waiting for disks'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                    // the busy time (all but idle) in percent x seconds, averaged over the processors: its change per second is the CPU utilization.
+                    // 100 - idle would read too high, the kernel does not count all the idle time
+                    var total = value.match(/^cpu +(\d+) +(\d+) +(\d+) +\d+ +(\d+) +(\d+) +(\d+) +(\d+)/m), cpus = value.match(/^cpu\d/mg);
+                    if (!total || !cpus) throw 'No CPU counters';
+                    var busy = 0;
+                    for (var i = 1; i < total.length; i++) busy += Number(total[i]);
+                    return busy / cpus.length;
+            - type: CHANGE_PER_SECOND
+              parameters:
+                - ''
+            - type: JAVASCRIPT
+              parameters:
+                - 'return Math.round(Math.min(100, value) * 10) / 10'
+          master_item:
+            key: 'ssh.run[cpuMemory]'
+          tags:
+            - tag: Application
+              value: Host
+            - tag: Application
+              value: Performance
+        - uuid: 5fe42a081b644f9c97b287bc3798ce06
+          name: 'Memory Utilization'
+          type: DEPENDENT
+          key: 'memory'
+          delay: '0'
+          history: 90d
+          value_type: FLOAT
+          units: '%'
+          description: 'The memory that is not available to programs. The disk cache counts as available'
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - |-
+                    // kernels before 3.14, like the ones of the AirMax devices, do not have MemAvailable
+                    function kB(name) { var m = value.match(new RegExp('^' + name + ': +(\\d+)', 'm')); return m ? Number(m[1]) : null; }
+                    var total = kB('MemTotal'), available = kB('MemAvailable');
+                    if (!total) throw 'No memory counters';
+                    if (available === null) available = kB('MemFree') + kB('Buffers') + kB('Cached');
+                    return Math.round(1000 * (total - available) / total) / 10;
+          master_item:
+            key: 'ssh.run[cpuMemory]'
+          tags:
+            - tag: Application
+              value: Host
+            - tag: Application
+              value: Performance
         - uuid: d0b8592d9c5d4f55a2531ba748ad8ef2
           name: ping
           type: SIMPLE
